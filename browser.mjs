@@ -103,7 +103,10 @@ try {
             await shot("scale");
             await p.locator(".inspection .wide").click();
           } else await p.locator(".inspection button").first().click();
-          assert.equal((await state()).d.expense, width === 390 ? 200 : 100);
+          assert.equal(
+            (await state()).d.expense,
+            width === 390 ? (await state()).scalePrice : 100,
+          );
         }
         await p.waitForSelector(".customer");
         if (k === 2) await shot("basket");
@@ -120,14 +123,35 @@ try {
         const cur = await state();
         if (cur.phase === "open" && cur.extra >= 0 && !cur.deal)
           await p.locator(".item").nth(cur.extra).click();
+        if ((await state()).credit) {
+          await shot("credit");
+          await p
+            .locator(".credit button")
+            .nth(width === 320 ? 1 : 0)
+            .click();
+        }
         if ((await state()).deal && (await state()).phase === "open")
           await p.locator(".choices button").first().click();
       }
       await p.waitForSelector(".bill");
       await shot("report");
-      assert.equal((await state()).d.happy, 8);
+      assert.equal((await state()).d.happy, width === 320 ? 7 : 8);
       await click("ابدأ اليوم التالي");
       assert.equal((await state()).day, 2);
+      const morning = await state();
+      assert.equal(morning.debts.length, width === 320 ? 0 : 1);
+      await p.locator("article button").first().click();
+      await click("الدكان");
+      const before = (await state()).cash;
+      await click("افتح الدكان");
+      if (width !== 320) {
+        await shot("repay");
+        await p.getByText(/^استلم /).click();
+        assert.equal((await state()).cash, before + morning.debts[0].amount);
+        assert.equal((await state()).d.sales, 0);
+      }
+      assert.equal((await state()).person, 8);
+      await shot("newcomer");
       assert.deepEqual(errors, []);
       console.log(width, "offline resume, day one passed");
       await context.close();

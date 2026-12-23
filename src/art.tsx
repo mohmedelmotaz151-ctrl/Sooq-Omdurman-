@@ -86,25 +86,40 @@ export function Goods({ i }: { i: number }) {
     </svg>
   );
 }
-function Person({ n = 0, mood = "" }: { n?: number; mood?: string }) {
+function Person({
+  n = 0,
+  mood = "",
+  profile = -1,
+}: {
+  n?: number;
+  mood?: string;
+  profile?: number;
+}) {
+  const newcomer = profile >= 8;
+  if (newcomer) n = [1, 6, 5, 0, 3, 4][(profile - 8) % 6];
+
   const child = n === 2 || n === 7,
     senior = n === 3 || n === 4,
     youth = n === 6 || n >= 8,
     lady = n % 2 === 1 && n < 8,
-    cloth = [
-      "#fff5db",
-      "#22a399",
-      "#ffeac0",
-      "#db5262",
-      "#e6f7ef",
-      "#7850a1",
-      "#418aba",
-      "#f5a13b",
-      "#a58b55",
-      "#46705e",
-      "#355687",
-    ][n],
-    skin = ["#984625", "#78361f", "#b55d32"][n % 3];
+    cloth = newcomer
+      ? "hsl(" + ((profile * 137) % 360) + " 58% 58%)"
+      : [
+          "#fff5db",
+          "#22a399",
+          "#ffeac0",
+          "#db5262",
+          "#e6f7ef",
+          "#7850a1",
+          "#418aba",
+          "#f5a13b",
+          "#a58b55",
+          "#46705e",
+          "#355687",
+        ][n],
+    skin = ["#984625", "#78361f", "#b55d32"][
+      newcomer ? Math.floor(profile / 2) % 3 : n % 3
+    ];
   return (
     <svg
       viewBox="0 0 180 202"
@@ -275,6 +290,33 @@ function Person({ n = 0, mood = "" }: { n?: number; mood?: string }) {
               d="M41 90Q59 134 90 124Q121 132 139 90Q133 148 90 157Q45 148 41 90Z"
             />
           )}
+          {newcomer && (
+            <g stroke="#663928" strokeWidth="2">
+              <path
+                fill="#f7c151"
+                d="M35 155l13-7 11 6-13 9zm86 0 11-7 13 7-11 8z"
+              />
+              {lady ? (
+                <>
+                  <path
+                    fill="none"
+                    stroke="#fff2ac"
+                    strokeWidth="6"
+                    strokeDasharray={profile % 4 ? "4 7" : "10 6"}
+                    d="M27 76Q34 12 92 17Q145 20 151 80"
+                  />
+                  <circle cx="90" cy="27" r="8" fill="#fabe43" />
+                </>
+              ) : (
+                <path
+                  stroke="#69351f"
+                  strokeWidth="2"
+                  fill="#ffc854"
+                  d="M35 168L58 139L75 154L54 202H28Z"
+                />
+              )}
+            </g>
+          )}
           {[62, 118].map((x) => (
             <g key={x}>
               <ellipse
@@ -341,6 +383,13 @@ function Person({ n = 0, mood = "" }: { n?: number; mood?: string }) {
           )}
           {lady && !child && (
             <path fill={cloth} d="M34 120Q71 154 144 129L52 183Z" />
+          )}
+          {newcomer && profile % 4 === 0 && !senior && (
+            <g fill="#eaffff33" stroke="#41221d" strokeWidth="3">
+              <rect x="43" y="73" width="36" height="24" rx="9" />
+              <rect x="101" y="73" width="36" height="24" rx="9" />
+              <path d="M79 81h22" />
+            </g>
           )}
           {senior && (
             <g strokeWidth="2" fill="none">

@@ -49,6 +49,12 @@ const daily = () => ({
 export function fresh() {
   return {
     version: 1,
+    person: 0,
+    scalePrice: 200,
+    credit: false,
+    credited: 0,
+    collected: 0,
+    debts: [] as { person: number; amount: number; due: number }[],
     extra: -1,
     packed: -1,
     visit: 0,
@@ -109,9 +115,68 @@ export function rescue(g: Game) {
   g.stock[0] = Math.min(cap(g), g.stock[0] + 12);
   g.rescue = true;
 }
-export const patience = (g: Game) => 16 + (g.up.includes(4) ? 5 : 0);
+const people = [
+  "عثمان",
+  "سلمى",
+  "حمزة",
+  "حبوبة آمنة",
+  "عم إدريس",
+  "سعاد",
+  "عادل",
+  "ريم",
+];
+export function customerName(id: number) {
+  if (id < 8) return people[id];
+  const first = [
+    "مريم",
+    "ياسر",
+    "هدى",
+    "خالد",
+    "ندى",
+    "طارق",
+    "فاطمة",
+    "مصطفى",
+    "سمية",
+    "حسن",
+    "عائشة",
+    "زين",
+  ];
+  const family = [
+    "الطيب",
+    "إبراهيم",
+    "حماد",
+    "بشير",
+    "عباس",
+    "صالح",
+    "عبد الله",
+    "عمر",
+    "حامد",
+    "مختار",
+    "أحمد",
+  ];
+  return (
+    first[(id - 8) % first.length] +
+    " " +
+    family[Math.floor((id - 8) / first.length) % family.length]
+  );
+}
+export const firm = (g: Game) => g.person % 6 === 1;
+export const rushed = (g: Game) => g.person % 6 === 2;
+export const patience = (g: Game) =>
+  (rushed(g) ? 8 : 16) + (g.up.includes(4) ? 5 : 0);
 const pick = (a: number[]) => a[Math.floor(Math.random() * a.length)];
 export function arrive(g: Game) {
+  g.credit = false;
+  // A new customer leads each day, then existing customers rotate.
+  g.person =
+    g.day === 1
+      ? g.visitors
+      : g.visitors === 0
+        ? g.day + 6
+        : (g.day * 3 + g.visitors - 1) % (g.day + 6);
+  if (g.visitors === 4 && g.person < 8) g.person = 4;
+  if (g.debts.some((d) => d.person === g.person)) g.person = 0;
+
   const available = g.shelf.filter((i) => g.stock[i]);
   const seasonal = g.shelf.filter((i) =>
     g.event === 5 ? i === 4 : g.event === 6 && [13, 17].includes(i),
@@ -160,7 +225,19 @@ export function openShop(g: Game) {
         (g.up.includes(3) ? 2 : 0) +
         (g.event === 1 ? 4 : g.event === 4 ? -3 : 0);
   g.time = g.day === 1 ? 100 : 135;
-  arrive(g);
+  if (g.debts.some((d) => d.due <= g.day)) g.phase = "repay";
+  else arrive(g);
+}
+export function collect(g: Game) {
+  const index = g.debts.findIndex((d) => d.due <= g.day);
+  if (g.phase !== "repay" || index < 0) return;
+  const [due] = g.debts.splice(index, 1);
+  g.cash += due.amount;
+  g.collected += due.amount;
+  if (!g.debts.some((d) => d.due <= g.day)) {
+    g.phase = "open";
+    arrive(g);
+  }
 }
 export const total = (g: Game) => g.sell[g.id] * g.q + (g.sell[g.extra] ?? 0);
 export const offer = (g: Game) =>
@@ -186,10 +263,22 @@ export function pack(g: Game, item = g.id) {
   }
   if (!g.stock[g.id]) return finish(g, 0);
   if (g.day === 1 && g.visitors === 0) g.bag = true;
-  else if (g.visitors === 1 || Math.random() < 0.29 || highPrice(g))
+  else if (
+    (g.person === 4 || (g.person >= 8 && g.person % 6 === 4)) &&
+    !g.debts.some((d) => d.person === g.person)
+  )
+    g.credit = true;
+  else if (firm(g) || g.visitors === 1 || Math.random() < 0.29 || highPrice(g))
     g.deal = true;
   else return finish(g, total(g));
   return "";
+}
+export function bargain(g: Game, k: number) {
+  if (!g.deal || g.phase !== "open") return "";
+  const accepted =
+    k === 0 ||
+    (!firm(g) && Math.random() < (k === 1 ? 0.82 : highPrice(g) ? 0.18 : 0.49));
+  return finish(g, accepted ? [offer(g), middle(g), total(g)][k] : 0);
 }
 export function finish(g: Game, p: number) {
   const i = g.id,
@@ -202,7 +291,10 @@ export function finish(g: Game, p: number) {
       if (g.extra === 0) d.sugar++;
     }
     p += g.up.includes(7) ? 5 * (g.q + Number(g.extra >= 0)) : 0;
-    g.cash += p;
+    if (g.credit) {
+      g.debts.push({ person: g.person, amount: p, due: g.day + 1 });
+      g.credited += p;
+    } else g.cash += p;
     d.sales += p;
 
     d.happy++;
@@ -220,6 +312,7 @@ export function finish(g: Game, p: number) {
   }
   g.visitors++;
   g.phase = "exit";
+  if (p && g.credit) return "اتسجّل بالدّين • " + p + " ج";
   return p ? "شكراً يا زول!  +" + p : "الزبون زعل ومشى";
 }
 export function close(g: Game) {
@@ -242,6 +335,9 @@ export function close(g: Game) {
 }
 export function next(g: Game) {
   g.day++;
+  g.collected = 0;
+  g.credited = 0;
+  g.credit = false;
   g.notice = "";
   g.visit = 0;
   g.phase = "prep";
@@ -294,7 +390,12 @@ export function decide(g: Game, accept: boolean) {
     if (scale) return;
     if (g.visit === 1) {
       g.phase = "scale";
-      g.fee = Math.min(g.cash, 200);
+      g.scalePrice = pick(
+        [140, 160, 180, 200, 220, 240, 260, 280, 300].filter(
+          (p) => p !== g.scalePrice,
+        ),
+      );
+      g.fee = Math.min(g.cash, g.scalePrice);
       return;
     }
     g.notice = officials[g.visit] + " • أُغلق الدكان حتى الغد لرفض الطلب";

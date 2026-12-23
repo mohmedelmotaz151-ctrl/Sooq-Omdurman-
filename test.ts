@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {
   fresh,
+  collect,
+  bargain,
+  patience,
   buy,
   openShop,
   close,
@@ -44,6 +47,7 @@ for (let run = 0; run < 100; run++) {
       g.shelf = [g.stock.findIndex(Boolean)];
     const before = g.cash;
     openShop(g);
+    while (g.phase === "repay") collect(g);
     assert.equal(g.phase, "open");
     while (g.visitors < g.limit) {
       if (!g.stock[g.id] || run % 10 === 0 || Math.random() < 0.05)
@@ -67,10 +71,13 @@ for (let run = 0; run < 100; run++) {
         ),
     );
     assert(g.rep >= 0 && g.rep <= 100);
-    assert(g.cash <= before + g.d.sales);
+    assert(g.cash <= before + g.d.sales + g.collected);
     if (profit(g) > 0) gains++;
     if (day === 1 && run % 10)
-      assert(g.cash + g.value.reduce((a, b) => a + b, 0) === start + profit(g));
+      assert(
+        g.cash + g.credited + g.value.reduce((a, b) => a + b, 0) ===
+          start + profit(g),
+      );
     if (g.cash > 7000 && g.up.length < 8) {
       g.cash -= costs[g.up.length];
       g.up.push(g.up.length);
@@ -100,7 +107,7 @@ for (const day of [1, 2, 3])
     if (day === 1 && !yes) {
       assert.equal(String(g.phase), "scale");
       decide(g, true);
-      assert.equal(g.cash, cash - 200);
+      assert.equal(g.cash, cash - g.scalePrice);
     } else if (!yes) {
       assert.equal(String(g.phase), "report");
       assert.equal(g.visitors, 5);
@@ -130,3 +137,61 @@ assert.equal(multi.d.happy, 1);
 assert.equal(multi.stock[id], 10 - q);
 assert.equal(multi.stock[extra], 9);
 console.log("Multiple items, visits and reopening passed");
+
+for (const choice of [0, 1, 2]) {
+  const g = fresh();
+  buy(g, 0, 10);
+  g.shelf = [0];
+  openShop(g);
+  g.visitors = 1;
+  arrive(g);
+  pack(g);
+  assert(g.deal);
+  bargain(g, choice);
+  assert.equal(g.d.happy, Number(choice === 0));
+}
+const shopper = fresh();
+shopper.person = 2;
+assert.equal(patience(shopper), 8);
+shopper.person = 0;
+assert.equal(patience(shopper), 16);
+for (let k = 0; k < 50; k++) {
+  const last = shopper.scalePrice;
+  shopper.phase = "official";
+  shopper.visit = 1;
+  decide(shopper, false);
+  assert.notEqual(last, shopper.scalePrice);
+  assert(shopper.scalePrice >= 140 && shopper.scalePrice <= 300);
+}
+for (const yes of [true, false]) {
+  const g = fresh();
+  buy(g, 0, 10);
+  g.shelf = [0];
+  openShop(g);
+  g.visitors = 4;
+  arrive(g);
+  pack(g);
+  assert(g.credit);
+  const cash = g.cash,
+    price = total(g),
+    person = g.person;
+  finish(g, yes ? price : 0);
+  assert.equal(g.cash, cash);
+  if (!yes) {
+    assert.equal(g.stock[0], 10);
+    assert.equal(g.d.angry, 1);
+    assert.equal(g.debts.length, 0);
+    continue;
+  }
+  close(g);
+  next(g);
+  openShop(g);
+  const restored = JSON.parse(JSON.stringify(g));
+  assert.equal(restored.debts[0].person, person);
+  collect(restored);
+  collect(restored);
+  assert.equal(restored.cash, g.cash + price);
+  assert.equal(restored.d.sales, 0);
+  assert.equal(restored.debts.length, 0);
+}
+console.log("Firm offers, patience, scales and credit passed");

@@ -48,7 +48,7 @@ npm run preview
 
 ## تطبيق Android التجريبي
 
-الحزمة com.orkeit.souqomdurman والإصدار 1.2. يستخدم التطبيق Capacitor 7، ويضم ملفات الويب والخطوط محلياً. الحد الأدنى للتثبيت Android 6.0 مع ضرورة استخدام WebView حديث لتشغيل اللعبة.
+الحزمة com.orkeit.souqomdurman والإصدار 1.3. يستخدم التطبيق Capacitor 7، ويضم ملفات الويب والخطوط محلياً. الحد الأدنى للتثبيت Android 6.0 مع ضرورة استخدام WebView حديث لتشغيل اللعبة.
 
 لإعادة البناء على Linux أو macOS ثبّت JDK 21 وAndroid SDK 35 وBuild Tools 34.0.0، وحدد ANDROID_HOME وJAVA_HOME. ثم نفّذ من جذر المشروع ما يلي.
 
