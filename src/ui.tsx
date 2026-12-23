@@ -1,0 +1,867 @@
+import { useEffect, useReducer, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource-variable/alexandria";
+import "./style.css";
+import {
+  Play,
+  BookOpen,
+  Settings,
+  Volume2,
+  VolumeX,
+  Home,
+  Store,
+  Boxes,
+  Hammer,
+  Trophy,
+  ShoppingBasket,
+  Coins,
+  Users,
+  Sun,
+  Clock,
+  Star,
+  PackageCheck,
+  ArrowRight,
+  Check,
+  Snowflake,
+  Lightbulb,
+  Fan,
+  Truck,
+  UserRound,
+  Signpost,
+  Warehouse,
+  ShelvingUnit,
+  HandCoins,
+  Gift,
+} from "lucide-react";
+import { Goods, fetchCharacters } from "./art";
+import {
+  fresh,
+  lvl,
+  names,
+  base,
+  cap,
+  count,
+  upgrades,
+  effects,
+  costs,
+  slots,
+  profit,
+  buy,
+  rescue,
+  openShop,
+  events,
+  total,
+  offer,
+  middle,
+  pack,
+  finish,
+  arrive,
+  close,
+  next,
+  patience,
+  type Game,
+} from "./game";
+import { wake, music, fx } from "./sound";
+import { rewarded } from "./ads";
+const key = "orkeit.souq.v1",
+  prefs = key + ".settings";
+let saved = false,
+  error = false;
+function read(k: string) {
+  try {
+    return JSON.parse(localStorage.getItem(k) || "null");
+  } catch {
+    return null;
+  }
+}
+const data = read(key);
+let g: Game = data?.version === 1 ? data : fresh();
+saved = g === data;
+const opt: boolean[] = read(prefs) || [true, true, true, false];
+function save() {
+  try {
+    localStorage.setItem(prefs, JSON.stringify(opt));
+    if (saved) localStorage.setItem(key, JSON.stringify(g));
+  } catch {
+    error = true;
+  }
+}
+function sound(i: number) {
+  if (opt[1] && !opt[3]) fx(i);
+}
+const tabs = ["الدكان", "الجملة", "المخزن", "الترقيات", "المهام"],
+  icons = [Store, ShoppingBasket, Boxes, Hammer, Trophy];
+const tools = [
+  ShelvingUnit,
+  Warehouse,
+  Snowflake,
+  Signpost,
+  Fan,
+  Lightbulb,
+  UserRound,
+  Truck,
+];
+const areas = [
+  "",
+  "دكان الحارة",
+  "سوق العطّارين",
+  "سوق القماش",
+  "سوق العطور",
+  "السوق الكبير",
+];
+const format = (x: number) => x.toLocaleString("en-US");
+export function start({
+  Character,
+  Buildings,
+}: Awaited<ReturnType<typeof fetchCharacters>>) {
+  function App() {
+    const [, render] = useReducer((x) => x + 1, 0);
+    const [page, go] = useState(-1),
+      [msg, set] = useState(""),
+      [qty, Q] = useState(5);
+    const d = g.d,
+      i = g.id,
+      tutorial = g.day === 1 && !g.visitors;
+    const prep = g.phase === "prep",
+      report = g.phase === "report",
+      exit = g.phase === "exit",
+      live = !prep && !report;
+    const minutes =
+      480 +
+      Math.floor(
+        600 *
+          Math.max(
+            g.visitors / g.limit || 0,
+            1 - g.time / (g.day === 1 ? 100 : 135),
+          ),
+      );
+    const today = new Date().toDateString();
+    function refresh() {
+      save();
+      render();
+    }
+    function result(s: string) {
+      if (s) {
+        set(s);
+        sound(s.includes("+") ? 1 : 4);
+        if (opt[2]) navigator.vibrate?.(35);
+      }
+      refresh();
+    }
+    function enter() {
+      saved = true;
+      save();
+      go(prep && !g.stock.some(Boolean) ? 1 : 0);
+    }
+    useEffect(() => {
+      const timer = setInterval(() => {
+        if (opt[0] && !opt[3]) music();
+      }, 480);
+      return () => clearInterval(timer);
+    }, []);
+    useEffect(() => {
+      if (page !== 0 || !live) return;
+      const timer = setInterval(
+        () => {
+          if (document.hidden) return;
+          if (g.phase === "exit") {
+            if (g.visitors >= g.limit || g.time <= 0) close(g);
+            else {
+              g.phase = "open";
+              arrive(g);
+              sound(0);
+            }
+            refresh();
+            return;
+          }
+          if (g.day === 1 && (!g.visitors || (g.visitors === 1 && g.deal)))
+            return;
+          g.left--;
+          g.time--;
+          if (g.left <= 0 || g.time <= 0) result(finish(g, 0));
+          else if (g.left === 4 && g.up.includes(6) && g.stock[g.id])
+            result(finish(g, offer(g)));
+          else refresh();
+        },
+        exit ? 850 : 1000,
+      );
+      return () => clearInterval(timer);
+    }, [page, live, exit]);
+    function claim(n: number, action: () => void) {
+      action();
+      g.cash += n;
+      sound(3);
+      refresh();
+    }
+    function change(j: number) {
+      opt[j] = !opt[j];
+      refresh();
+    }
+    const mute = (
+      <button
+        className="square"
+        aria-label="كتم الصوت"
+        onClick={() => change(3)}
+      >
+        {opt[3] ? <VolumeX /> : <Volume2 />}
+      </button>
+    );
+    const nav = (
+      <nav>
+        {tabs.map((t, k) => {
+          const Icon = icons[k];
+          return (
+            <button
+              key={t}
+              className={page === k ? "active" : ""}
+              onClick={() => go(k)}
+            >
+              <Icon />
+              {t}
+            </button>
+          );
+        })}
+      </nav>
+    );
+    const street = <Buildings level={lvl(g)} />;
+    const status = (
+      <header>
+        <div>
+          <button
+            aria-label="الرئيسية"
+            className="square"
+            onClick={() => go(-1)}
+          >
+            <Home />
+          </button>
+          <span>
+            <Sun /> اليوم {g.day}
+          </span>
+          <span>
+            <Clock />
+            {report
+              ? "18:00"
+              : prep
+                ? "07:00"
+                : Math.floor(minutes / 60) +
+                  ":" +
+                  String(minutes % 60).padStart(2, "0")}
+          </span>
+          {mute}
+        </div>
+        <div>
+          <span>
+            <Coins />
+            {format(g.cash)} ج
+          </span>
+          <span>
+            <Star fill="gold" />
+            <b dir="ltr">{(g.rep / 20).toFixed(1)} / 5</b>
+          </span>
+          <span>
+            <Users />
+            {g.visitors}
+          </span>
+        </div>
+      </header>
+    );
+    const guide = (
+      <div className="note">
+        {tutorial
+          ? !g.stock.some(Boolean)
+            ? "١ • اشترِ ٥ وحدات سكر و٥ شاي للبدء"
+            : !g.shelf.length
+              ? "٢ • من المخزن، ضع البضاعة على الرفوف"
+              : "٣ • افتح الدكان واضغط على طلب الزبون"
+          : events[g.event]}
+      </div>
+    );
+    const rescueBtn = g.cash < 350 && !g.rescue && prep && (
+      <button
+        className="gold wide"
+        onClick={() => {
+          rescue(g);
+          refresh();
+          go(2);
+        }}
+      >
+        <Gift />
+        بضاعة إنقاذ مجانية • حتى ١٢ سكر
+      </button>
+    );
+    const list = names.slice(0, count(g)).map((name, j) => {
+      const a = g.stock[j],
+        p = g.prices[j],
+        ratio = p / base[j],
+        on = g.shelf.includes(j);
+      const n = Math.min(qty, cap(g) - a, Math.floor(g.cash / p));
+      return (
+        <article key={j}>
+          <Goods i={j} />
+          <section>
+            <b>{name}</b>
+            {page === 1 ? (
+              <>
+                <small
+                  className={ratio < 0.92 ? "green" : ratio > 1.08 ? "red" : ""}
+                >
+                  {p} ج •{" "}
+                  {ratio < 0.92 ? "↓ رخيص" : ratio > 1.08 ? "↑ غالي" : "عادي"}
+                </small>
+                <small>
+                  المخزون {a} من {cap(g)}
+                </small>
+              </>
+            ) : (
+              <>
+                <small>
+                  {a} من {cap(g)} • مقترح {Math.round(base[j] * 1.55)}
+                </small>
+                <div className="price">
+                  {[-5, 5].map((v, k) => (
+                    <button
+                      key={k}
+                      disabled={
+                        g.sell[j] + v < base[j] || g.sell[j] + v > base[j] * 2
+                      }
+                      onClick={() => {
+                        g.sell[j] += v;
+                        refresh();
+                      }}
+                    >
+                      {k ? "+" : "−"}
+                    </button>
+                  ))}
+                  <b>{g.sell[j]} ج</b>
+                </div>
+              </>
+            )}
+            {j >= 16 && <small>سريع التلف</small>}
+          </section>
+          {page === 1 ? (
+            <button
+              disabled={!n}
+              onClick={() => {
+                buy(g, j, n);
+                sound(2);
+                refresh();
+              }}
+            >
+              {!n ? (
+                a === cap(g) ? (
+                  "ممتلئ"
+                ) : (
+                  "رصيد قليل"
+                )
+              ) : (
+                <>
+                  شراء × {n}
+                  <br />
+                  {n * p} ج
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              disabled={!on && (!a || g.shelf.length >= slots(g))}
+              className={on ? "gold" : ""}
+              onClick={() => {
+                g.shelf = on ? g.shelf.filter((x) => x !== j) : [...g.shelf, j];
+                sound(2);
+                refresh();
+              }}
+            >
+              {on
+                ? "إزالة"
+                : !a
+                  ? "فارغ"
+                  : g.shelf.length >= slots(g)
+                    ? "الرف ممتلئ"
+                    : "ضع بالرف"}
+            </button>
+          )}
+        </article>
+      );
+    });
+    const tasks = (
+      <>
+        <h2>المهام والمكافآت</h2>
+        {[
+          [
+            "هدية الدخول اليومية",
+            today !== g.login,
+            100,
+            () => (g.login = today),
+          ],
+          [
+            "اليوم • اخدم ٥ زبائن",
+            d.happy >= 5 && !d.claimed,
+            150,
+            () => (d.claimed = true),
+          ],
+          [
+            "الأسبوع • اخدم ٣٠ زبوناً",
+            g.week >= 30 && !g.weekly,
+            600,
+            () => (g.weekly = true),
+          ],
+        ].map(([label, ready, n, fn], j) => (
+          <article key={j}>
+            <Gift />
+            <section>
+              {String(label)}
+              <small>
+                {[g.login === today, d.claimed, g.weekly][j]
+                  ? "تم الاستلام"
+                  : ["كل يوم حقيقي", d.happy + " من 5", g.week + " من 30"][j]}
+              </small>
+            </section>
+            <button
+              disabled={!ready}
+              onClick={() => claim(Number(n), fn as () => void)}
+            >
+              +{String(n)} ج
+            </button>
+          </article>
+        ))}
+        <div className="note">
+          المستوى {lvl(g)} • {areas[lvl(g)]}
+          <br />
+          {lvl(g) < 5
+            ? "باقي " + (10 - (g.xp % 10)) + " زبائن لفتح " + areas[lvl(g) + 1]
+            : "أصبحت من كبار التجار"}
+          <br />
+          اليوم {((g.day - 1) % 7) + 1} من الأسبوع
+        </div>
+      </>
+    );
+    return (
+      <main onPointerDown={wake} onKeyDown={wake}>
+        {error && <div className="note">تعذّر الحفظ، تحقّق من مساحة الجهاز</div>}
+        {page === -1 ? (
+          <div className="menu">
+            <div className="hero">
+              {street}
+              {mute}
+              <h1>
+                سوق
+                <br />
+                <strong>أم درمان</strong>
+              </h1>
+              <Character />
+              <div className="produce">
+                {[0, 4, 3, 7, 1, 9].map((j) => (
+                  <Goods key={j} i={j} />
+                ))}
+              </div>
+            </div>
+            <div className="wood">
+              <button
+                className="play"
+                onClick={() => {
+                  if (saved) {
+                    if (
+                      !confirm(
+                        "بدء لعبة جديدة يمحو الدكان الحالي. هل أنت متأكد؟",
+                      )
+                    )
+                      return;
+                    g = fresh();
+                  }
+                  enter();
+                }}
+              >
+                <Play fill="white" />
+                العب
+              </button>
+              <button className="gold" disabled={!saved} onClick={enter}>
+                <Store />
+                أكمل {saved ? "• اليوم " + g.day : ""}
+              </button>
+              <div>
+                <button onClick={() => go(-2)}>
+                  <BookOpen />
+                  طريقة اللعب
+                </button>
+                <button onClick={() => go(-3)}>
+                  <Settings />
+                  الإعدادات
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : page < 0 ? (
+          <div className="scroll">
+            <button onClick={() => go(-1)}>
+              <ArrowRight />
+              الرئيسية
+            </button>
+            {page === -2 ? (
+              <>
+                <h2>طريقة اللعب</h2>
+                {[
+                  "اشترِ من سوق الجملة قبل فتح الدكان. راقب الأسعار واحتفظ بجزء من رأس المال.",
+                  "اختر صنفين في المخزن وضعهما على الرفّين. اضبط سعر الوحدة بأزرار الجمع والطرح.",
+                  "افتح الدكان واضغط على صنف الطلب قبل انتهاء الصبر. تُعبّأ الكمية كاملة بلمسة واحدة.",
+                  "اقبل المفاصلة لضمان البيع أو جرّب الوسط. التمسّك بسعر مرتفع يزيد احتمال المغادرة.",
+                  "ارفع سمعتك بالخدمة السريعة. كل ١٠ مبيعات تفتح مستوى حتى السوق الكبير. استلم المكافآت قبل اليوم التالي.",
+                  "الإيجار ٦٥ والمصاريف ٢٥. يتلف ربع الفواكه والحلويات تقريباً دون ثلاجة. التقدم يُحفظ تلقائياً.",
+                ].map((s, k) => (
+                  <article key={k}>
+                    {k + 1} • {s}
+                  </article>
+                ))}
+              </>
+            ) : (
+              <>
+                <h2>الإعدادات</h2>
+                {["الموسيقى", "المؤثرات", "الاهتزاز"].map((s, j) => (
+                  <article key={s}>
+                    <section>{s}</section>
+                    <button
+                      className={opt[j] ? "" : "gold"}
+                      onClick={() => change(j)}
+                    >
+                      {opt[j] ? "مفعّل" : "متوقف"}
+                    </button>
+                  </article>
+                ))}
+                <button
+                  className="danger wide"
+                  disabled={!saved}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "حذف كل تقدمك في سوق أم درمان نهائياً؟ لا يمكن التراجع.",
+                      )
+                    ) {
+                      localStorage.removeItem(key);
+                      saved = false;
+                      g = fresh();
+                      go(-1);
+                    }
+                  }}
+                >
+                  حذف التقدم
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            {status}
+            {page === 0 && live ? (
+              <div className="live">
+                <div className="scene">
+                  {street}
+                  <div className="awning" />
+                  <div className="bubble">
+                    {exit ? (
+                      msg || "مع السلامة"
+                    ) : (
+                      <>
+                        {" "}
+                        <Goods i={i} />
+                        <section>
+                          {g.deal
+                            ? "ممكن بـ " + offer(g) + " جنيه؟"
+                            : names[i] + " × " + g.q}
+                          <small>
+                            {g.deal
+                              ? "سعرك " + total(g) + " ج"
+                              : "الحساب " + total(g) + " ج"}
+                          </small>
+                        </section>
+                      </>
+                    )}
+                  </div>
+                  <div
+                    className={exit ? "leave" : "customer"}
+                    key={g.visitors - Number(exit)}
+                  >
+                    <Character
+                      n={
+                        (g.visitors - Number(exit) + lvl(g) - 1) %
+                        Math.min(6, lvl(g) + 3)
+                      }
+                      mood={
+                        exit
+                          ? msg.includes("+")
+                            ? ""
+                            : "bad"
+                          : g.deal
+                            ? "deal"
+                            : g.left < 6
+                              ? "rush"
+                              : ""
+                      }
+                    />
+                    {exit && msg.includes("+") && (
+                      <>
+                        <PackageCheck />
+                        <Coins className="payment" />
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="counter">
+                  <label>
+                    صبر الزبون <progress max={patience(g)} value={g.left} />{" "}
+                    {g.left} ث
+                  </label>
+                  {g.deal ? (
+                    <>
+                      <h3>المفاصلة</h3>
+                      <div className="choices">
+                        {["قبول", "سعر وسط", "تمسّك"].map((s, k) => (
+                          <button
+                            disabled={exit}
+                            key={k}
+                            onClick={() =>
+                              result(
+                                finish(
+                                  g,
+                                  Math.random() <
+                                    [
+                                      1,
+                                      0.82,
+                                      g.sell[i] > base[i] * 1.7 ? 0.18 : 0.49,
+                                    ][k]
+                                    ? [offer(g), middle(g), total(g)][k]
+                                    : 0,
+                                ),
+                              )
+                            }
+                          >
+                            {s}
+                            <br />
+                            {[offer(g), middle(g), total(g)][k]} ج
+                          </button>
+                        ))}
+                      </div>
+                      <small>السعر الأعلى قد يجعل الزبون يغادر</small>
+                    </>
+                  ) : g.bag ? (
+                    <button
+                      disabled={exit}
+                      className="wide"
+                      onClick={() => result(finish(g, total(g)))}
+                    >
+                      <HandCoins />٤ • اجمع {total(g)} جنيه
+                    </button>
+                  ) : (
+                    <>
+                      <h3>
+                        {tutorial
+                          ? "٣ • اضغط على " + names[i] + " لتجهيز الكيس"
+                          : "اختر بضاعة الزبون"}
+                      </h3>
+                      <div className="choices">
+                        {g.shelf.map((j) => (
+                          <button
+                            className="item"
+                            key={j}
+                            disabled={exit}
+                            onClick={() => {
+                              if (i === j) {
+                                sound(2);
+                                result(pack(g));
+                              } else {
+                                g.left = Math.max(1, g.left - 2);
+                                sound(4);
+                                refresh();
+                              }
+                            }}
+                          >
+                            <Goods i={j} />
+                            {names[j]}
+                            <small>متبقي {g.stock[j]}</small>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : page === 0 && report ? (
+              <div className="scroll">
+                <div className="bill">
+                  <Store size={44} />
+                  <h2>حصيلة اليوم {g.day}</h2>
+                  {[
+                    "المبيعات",
+                    "تكلفة البضاعة المباعة",
+                    "الإيجار",
+                    "المصروفات والتلف",
+                    "صافي " + (profit(g) >= 0 ? "الربح" : "الخسارة"),
+                  ].map((s, j) => (
+                    <div key={s}>
+                      {s}
+                      <b>
+                        {format(
+                          [d.sales, d.cost, d.rent, d.expense, profit(g)][j],
+                        )}{" "}
+                        ج
+                      </b>
+                    </div>
+                  ))}
+                  <div>
+                    <span>راضون {d.happy}</span>
+                    <span>غاضبون {d.angry}</span>
+                  </div>
+                </div>
+                {import.meta.env.DEV && profit(g) > 0 && !d.double && (
+                  <button
+                    className="gold wide"
+                    onClick={async () => {
+                      if ((await rewarded()) && !d.double)
+                        claim(profit(g), () => (d.double = true));
+                    }}
+                  >
+                    ضاعف الربح • إعلان اختبار
+                  </button>
+                )}
+                <button className="wide" onClick={() => go(4)}>
+                  <Gift />
+                  المكافآت
+                </button>
+                <button
+                  className="wide gold"
+                  onClick={() => {
+                    next(g);
+                    refresh();
+                    go(1);
+                  }}
+                >
+                  ابدأ اليوم التالي
+                </button>
+              </div>
+            ) : page === 0 ? (
+              <>
+                <div className="scene">
+                  {street}
+                  <div className="awning" />
+                  <div className="sign">
+                    {areas[lvl(g)]} {g.up.includes(3) && "★"}
+                  </div>
+                  <Character />
+                </div>
+                <div className="counter">
+                  {guide}
+                  {rescueBtn}
+                  <div className="choices">
+                    {Array.from(
+                      { length: slots(g) },
+                      (_, k) => g.shelf[k] ?? -1,
+                    ).map((j, k) => (
+                      <button key={k} className="item" onClick={() => go(2)}>
+                        {j < 0 ? (
+                          <>
+                            <Boxes />
+                            رف فارغ
+                          </>
+                        ) : (
+                          <>
+                            <Goods i={j} />
+                            {names[j]} × {g.stock[j]}
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    className="wide"
+                    disabled={!g.shelf.some((j) => g.stock[j])}
+                    onClick={() => {
+                      openShop(g);
+                      sound(0);
+                      refresh();
+                    }}
+                  >
+                    افتح الدكان
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="scroll" key={page}>
+                {page === 4 ? (
+                  tasks
+                ) : page === 3 ? (
+                  <>
+                    <h2>تطوير الدكان</h2>
+                    {upgrades.map((s, j) => {
+                      const Icon = tools[j];
+                      return (
+                        <article key={j}>
+                          <Icon />
+                          <section>
+                            {s}
+                            <small>{effects[j]}</small>
+                          </section>
+                          <button
+                            disabled={g.up.includes(j) || g.cash < costs[j]}
+                            onClick={() => {
+                              g.cash -= costs[j];
+                              g.up.push(j);
+                              sound(3);
+                              refresh();
+                            }}
+                          >
+                            {g.up.includes(j) ? <Check /> : costs[j] + " ج"}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <>
+                    <h2>{page === 1 ? "سوق الجملة" : "المخزن وأسعار البيع"}</h2>
+                    {guide}
+                    {rescueBtn}
+                    <div className="toolbar">
+                      {page === 1 ? (
+                        <>
+                          الكمية{" "}
+                          {[1, 5, 10].map((n) => (
+                            <button
+                              key={n}
+                              className={qty === n ? "" : "gold"}
+                              onClick={() => Q(n)}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        "الرفوف • " + g.shelf.length + " من " + slots(g)
+                      )}
+                      <button onClick={() => go(page === 1 ? 2 : 0)}>
+                        {page === 1 ? "المخزن" : "الدكان"} ←
+                      </button>
+                    </div>
+                    {list}
+                    <div className="note">
+                      {lvl(g) < 5
+                        ? "تُفتح لاحقاً • " + names.slice(count(g)).join(" • ")
+                        : "كل البضائع متاحة"}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {!live &&
+              (report ? (
+                <nav>
+                  <button onClick={() => go(0)}>التقرير</button>
+                  <button onClick={() => go(4)}>المهام</button>
+                </nav>
+              ) : (
+                nav
+              ))}
+          </>
+        )}
+      </main>
+    );
+  }
+  createRoot(document.getElementById("root")!).render(<App />);
+}
