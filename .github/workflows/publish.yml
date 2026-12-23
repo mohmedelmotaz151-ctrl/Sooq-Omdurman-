@@ -1,0 +1,17 @@
+name: Attach verified Android beta
+on:
+  push:
+    branches: [publish-android-beta]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo '5b890e99543be9fd5b512107ed9b2aa02e73144b0f2778b1e3f33044fe01198c  Souq-Omdurman-1.0-debug.apk' | sha256sum -c -
+      - run: gh release upload v1.0.0-beta.1 Souq-Omdurman-1.0-debug.apk --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
