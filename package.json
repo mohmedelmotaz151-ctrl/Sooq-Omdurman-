@@ -9,13 +9,17 @@
     "dev": "vite",
     "standalone": "node standalone.js",
     "preview": "vite preview --port 4173",
-    "browser": "node browser.mjs"
+    "browser": "node browser.mjs",
+    "android:debug": "npm run build && cap sync android && cd android && ./gradlew :app:assembleDebug"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@fontsource-variable/alexandria": "^5.3.1",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

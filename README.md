@@ -46,20 +46,20 @@ npm run preview
 
 شغّل npm run preview بعد البناء وفي طرفية ثانية نفّذ npm run browser. يحتاج الاختبار إلى Chromium في /usr/bin/chromium أو تحديد متغير CHROME بمساره. يعيد إنشاء لقطات shots ويفحص الشراء والتسعير والترقية والمكافأة والحفظ والاستمرار دون شبكة ثم التقرير واليوم التالي. يفحص node single-test.mjs الملف المستقل بتقديم محتواه للمتصفح واعتراض كل طلب خارجي. هذا لا يختبر سياسة فتح ملفات file:// في الجهاز.
 
-## Android لاحقاً
+## تطبيق Android التجريبي
 
-إعداد capacitor.config.ts يحدد com.orkeit.souqomdurman ومجلد dist. لإنشاء مشروع Android مستقل بعد تجهيز Android Studio وبيئة Java المتوافقة مع إصدار Capacitor، استخدم إصدارات متوافقة من حزم Capacitor.
+الحزمة com.orkeit.souqomdurman والإصدار 1.0. يستخدم التطبيق Capacitor 7، ويضم ملفات الويب والخطوط محلياً. الحد الأدنى للتثبيت Android 6.0 مع ضرورة استخدام WebView حديث لتشغيل اللعبة.
+
+لإعادة البناء على Linux أو macOS ثبّت JDK 21 وAndroid SDK 35 وBuild Tools 34.0.0، وحدد ANDROID_HOME وJAVA_HOME. ثم نفّذ من جذر المشروع ما يلي.
 
 ```sh
-npm install @capacitor/core @capacitor/android
-npm install -D @capacitor/cli
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
+npm ci
+npm run android:debug
 ```
 
-لم يُنشأ APK أو مفتاح توقيع. عند الإصدار استعمل مفتاحاً جديداً مخصصاً لهذا التطبيق وحده.
+الناتج android/app/build/outputs/apk/debug/app-debug.apk. على Windows نفّذ npm run build ثم npx cap sync android ثم شغّل gradlew.bat :app:assembleDebug من مجلد android. يمكنك أيضاً فتح المشروع عبر npx cap open android.
+
+هذا إصدار اختبار بتوقيع تصحيح محلي. لا يحتوي المصدر على مفتاح. استخدم مفتاح إصدار مستقل عند النشر. قد يتطلب تغيير التوقيع إزالة النسخة السابقة، وهو ما يمحو التقدم المحلي.
 
 ## إعلانات المكافأة
 

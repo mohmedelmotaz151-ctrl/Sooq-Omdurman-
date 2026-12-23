@@ -7,7 +7,7 @@ async function boot() {
   await document.fonts.load('700 20px "Alexandria Variable"', "سوق");
   bar.value++;
   ui.start(assets);
-  if (import.meta.env.PROD && window.isSecureContext)
+  if (import.meta.env.PROD && window.isSecureContext && !("Capacitor" in window))
     navigator.serviceWorker?.register("./sw.js");
 }
 boot();

@@ -10,6 +10,7 @@ body {
   user-select: none;
 }
 #root {
+  height: 100vh;
   background: radial-gradient(ellipse, #894827, #301914);
   height: 100dvh;
   display: grid;
