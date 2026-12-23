@@ -576,3 +576,45 @@ progress {
     opacity: 0;
   }
 }
+.special .choices {
+  margin: 8px 0;
+}
+.special .choices:empty {
+  display: none;
+}
+.basket {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: clamp(12px, 3.5vw, 16px);
+}
+.basket small {
+  grid-column: 1/-1;
+}
+.basket span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.basket span svg {
+  width: min(9vw, 40px);
+}
+.bubble:has(.basket) {
+  padding: 6px 9px;
+}
+.lights {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #e5163f80, transparent, #1752f590);
+  animation: flash 0.65s ease-in-out infinite alternate;
+}
+@keyframes flash {
+  to {
+    transform: scaleX(-1);
+    opacity: 0.5;
+  }
+}
+.inspection .choices .danger {
+  background: #973b23 !important;
+  color: white !important;
+}

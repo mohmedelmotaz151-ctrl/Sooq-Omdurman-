@@ -55,7 +55,10 @@ import {
   middle,
   pack,
   finish,
-  arrive,
+  advance,
+  decide,
+  officials,
+  highPrice,
   close,
   next,
   patience,
@@ -75,8 +78,8 @@ function read(k: string) {
   }
 }
 const data = read(key);
-let g: Game = data?.version === 1 ? data : fresh();
-saved = g === data;
+let g: Game = data?.version === 1 ? { ...fresh(), ...data } : fresh();
+saved = data?.version === 1;
 const opt: boolean[] = read(prefs) || [true, true, true, false];
 function save() {
   try {
@@ -126,6 +129,15 @@ export function start({
       report = g.phase === "report",
       exit = g.phase === "exit",
       live = !prep && !report;
+    const scale = g.phase === "scale",
+      warning = g.phase === "siren",
+      official = g.phase === "official";
+    function respond(yes: boolean) {
+      decide(g, yes);
+      if (g.phase === "open") sound(0);
+      else sound(4);
+      refresh();
+    }
     const minutes =
       480 +
       Math.floor(
@@ -160,17 +172,19 @@ export function start({
       return () => clearInterval(timer);
     }, []);
     useEffect(() => {
-      if (page !== 0 || !live) return;
+      if (page !== 0 || !live || scale || official) return;
+      if (warning) sound(5);
       const timer = setInterval(
         () => {
           if (document.hidden) return;
+          if (warning) {
+            g.phase = "official";
+            refresh();
+            return;
+          }
           if (g.phase === "exit") {
-            if (g.visitors >= g.limit || g.time <= 0) close(g);
-            else {
-              g.phase = "open";
-              arrive(g);
-              sound(0);
-            }
+            advance(g);
+            if (String(g.phase) === "open") sound(0);
             refresh();
             return;
           }
@@ -183,10 +197,10 @@ export function start({
             result(finish(g, offer(g)));
           else refresh();
         },
-        exit ? 850 : 1000,
+        warning ? 1450 : exit ? 850 : 1000,
       );
       return () => clearInterval(timer);
-    }, [page, live, exit]);
+    }, [page, live, exit, warning, scale, official]);
     function claim(n: number, action: () => void) {
       action();
       g.cash += n;
@@ -550,7 +564,81 @@ export function start({
         ) : (
           <>
             {status}
-            {page === 0 && live ? (
+            {page === 0 && (warning || official || scale) ? (
+              <div className="live">
+                <div className="scene">
+                  {street}
+                  <div className="awning" />
+                  <div className="sign">
+                    {warning
+                      ? "🚨 زيارة مفاجئة"
+                      : scale
+                        ? "صودِر الميزان"
+                        : officials[g.visit]}
+                  </div>
+                  {warning ? (
+                    <div className="lights" />
+                  ) : (
+                    <div className="customer">
+                      <Character n={7 + g.visit} mood="deal" />
+                    </div>
+                  )}
+                </div>
+                <div className="counter inspection">
+                  {warning ? (
+                    <h3>صوت صفّارة يقترب…</h3>
+                  ) : scale ? (
+                    <>
+                      <h3>المحلية أخذت الميزان</h3>
+                      <small>لاستئناف البيع اشترِ ميزاناً جديداً بـ ٢٠٠ ج</small>
+                      {g.fee < 200 && (
+                        <small>مساعدة طارئة تغطي {200 - g.fee} ج</small>
+                      )}
+                      <button
+                        className="wide gold"
+                        onClick={() => respond(true)}
+                      >
+                        شراء ميزان جديد • {g.fee} ج
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h3>
+                        {g.visit === 3
+                          ? "أدّيني " + names[g.gift] + " × 1 مجاناً"
+                          : (g.visit === 1 ? "رسوم المحلية" : "ضريبة الدكان") +
+                            " • " +
+                            g.fee +
+                            " ج"}
+                      </h3>
+                      <div className="note">
+                        {g.visit === 1
+                          ? "إذا رفضت، ستصادر المحلية الميزان. البديل بـ ٢٠٠ ج."
+                          : "إذا رفضت، سيُغلق الدكان حتى الغد."}
+                      </div>
+                      <div className="choices">
+                        <button
+                          disabled={g.fee > g.cash}
+                          onClick={() => respond(true)}
+                        >
+                          {g.visit === 3
+                            ? "أعطه مجاناً"
+                            : g.fee > g.cash
+                              ? "الرصيد لا يكفي"
+                              : "ادفع " + g.fee + " ج"}
+                        </button>
+                        <button
+                          className="danger"
+                          onClick={() => respond(false)}
+                        >
+                          أرفض
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : page === 0 && live ? (
               <div className="live">
                 <div className="scene">
                   {street}
@@ -561,17 +649,32 @@ export function start({
                     ) : (
                       <>
                         {" "}
-                        <Goods i={i} />
-                        <section>
-                          {g.deal
-                            ? "ممكن بـ " + offer(g) + " جنيه؟"
-                            : names[i] + " × " + g.q}
-                          <small>
-                            {g.deal
-                              ? "سعرك " + total(g) + " ج"
-                              : "الحساب " + total(g) + " ج"}
-                          </small>
-                        </section>
+                        {g.extra >= 0 && !g.deal ? (
+                          <section className="basket">
+                            {[i, g.extra].map((j) => (
+                              <span key={j}>
+                                <Goods i={j} />
+                                {names[j]} × {j === i ? g.q : 1}{" "}
+                                {g.packed === j ? "✓" : ""}
+                              </span>
+                            ))}
+                            <small>الحساب {total(g)} ج</small>
+                          </section>
+                        ) : (
+                          <>
+                            <Goods i={i} />
+                            <section>
+                              {g.deal
+                                ? "ممكن بـ " + offer(g) + " جنيه؟"
+                                : names[i] + " × " + g.q}
+                              <small>
+                                {g.deal
+                                  ? "سعرك " + total(g) + " ج"
+                                  : "الحساب " + total(g) + " ج"}
+                              </small>
+                            </section>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
@@ -580,10 +683,7 @@ export function start({
                     key={g.visitors - Number(exit)}
                   >
                     <Character
-                      n={
-                        (g.visitors - Number(exit) + lvl(g) - 1) %
-                        Math.min(6, lvl(g) + 3)
-                      }
+                      n={(g.visitors - Number(exit) + 3 * (g.day - 1)) % 8}
                       mood={
                         exit
                           ? msg.includes("+")
@@ -622,11 +722,7 @@ export function start({
                                 finish(
                                   g,
                                   Math.random() <
-                                    [
-                                      1,
-                                      0.82,
-                                      g.sell[i] > base[i] * 1.7 ? 0.18 : 0.49,
-                                    ][k]
+                                    [1, 0.82, highPrice(g) ? 0.18 : 0.49][k]
                                     ? [offer(g), middle(g), total(g)][k]
                                     : 0,
                                 ),
@@ -641,6 +737,53 @@ export function start({
                       </div>
                       <small>السعر الأعلى قد يجعل الزبون يغادر</small>
                     </>
+                  ) : !g.shelf.includes(i) ? (
+                    <div className="special">
+                      <h3>{names[i]} خارج الرفوف</h3>
+                      {g.stock[i] >= g.q ? (
+                        <button
+                          className="wide"
+                          disabled={exit}
+                          onClick={() => {
+                            sound(2);
+                            result(pack(g));
+                          }}
+                        >
+                          أحضر من المخزن • متبقي {g.stock[i]}
+                        </button>
+                      ) : (
+                        <>
+                          <small>
+                            غير متوفر في المخزن • اقترح بديلاً أو اعتذر
+                          </small>
+                          <div className="choices">
+                            {g.shelf
+                              .filter((j) => g.stock[j] > 0)
+                              .map((j) => (
+                                <button
+                                  key={j}
+                                  disabled={exit}
+                                  onClick={() => {
+                                    g.id = j;
+                                    g.q = Math.min(g.q, g.stock[j]);
+                                    g.deal = true;
+                                    refresh();
+                                  }}
+                                >
+                                  {names[j]}
+                                </button>
+                              ))}
+                          </div>
+                          <button
+                            className="gold"
+                            disabled={exit}
+                            onClick={() => result(finish(g, 0))}
+                          >
+                            اعتذر للزبون
+                          </button>
+                        </>
+                      )}
+                    </div>
                   ) : g.bag ? (
                     <button
                       disabled={exit}
@@ -654,18 +797,22 @@ export function start({
                       <h3>
                         {tutorial
                           ? "٣ • اضغط على " + names[i] + " لتجهيز الكيس"
-                          : "اختر بضاعة الزبون"}
+                          : g.extra >= 0
+                            ? g.packed < 0
+                              ? "جهّز الصنفين"
+                              : "باقي " + names[g.packed === i ? g.extra : i]
+                            : "اختر بضاعة الزبون"}
                       </h3>
                       <div className="choices">
                         {g.shelf.map((j) => (
                           <button
                             className="item"
                             key={j}
-                            disabled={exit}
+                            disabled={exit || g.packed === j}
                             onClick={() => {
-                              if (i === j) {
+                              if (i === j || g.extra === j) {
                                 sound(2);
-                                result(pack(g));
+                                result(pack(g, j));
                               } else {
                                 g.left = Math.max(1, g.left - 2);
                                 sound(4);
@@ -688,6 +835,7 @@ export function start({
                 <div className="bill">
                   <Store size={44} />
                   <h2>حصيلة اليوم {g.day}</h2>
+                  {g.notice && <p className="note">{g.notice}</p>}
                   {[
                     "المبيعات",
                     "تكلفة البضاعة المباعة",

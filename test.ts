@@ -80,3 +80,53 @@ for (let run = 0; run < 100; run++) {
 }
 assert(gains > 4300);
 console.log("6000 days, profitable:", gains);
+
+import { advance, decide } from "./src/game";
+for (const day of [1, 2, 3])
+  for (const yes of [false, true]) {
+    const g = fresh();
+    buy(g, 0, 10);
+    g.shelf = [0];
+    g.day = day;
+    openShop(g);
+    g.visitors = 5;
+    g.phase = "exit";
+    advance(g);
+    assert.equal(g.phase, "siren");
+    assert.equal(g.visit, day);
+    const cash = g.cash;
+    g.phase = "official";
+    decide(g, yes);
+    if (day === 1 && !yes) {
+      assert.equal(String(g.phase), "scale");
+      decide(g, true);
+      assert.equal(g.cash, cash - 200);
+    } else if (!yes) {
+      assert.equal(String(g.phase), "report");
+      assert.equal(g.visitors, 5);
+      next(g);
+      openShop(g);
+      assert.equal(String(g.phase), "open");
+    } else {
+      assert.equal(String(g.phase), "open");
+      assert.equal(g.cash, cash - [0, 100, 150, 0][day]);
+      assert.equal(g.stock[0], day === 3 ? 9 : 10);
+      assert.equal(g.d.expense, [0, 100, 150, 50][day]);
+    }
+  }
+const multi = fresh();
+for (const i of [0, 1]) buy(multi, i, 10);
+multi.shelf = [0, 1];
+multi.visitors = 2;
+openShop(multi);
+const { id, extra, q, cash } = multi;
+assert(extra >= 0);
+pack(multi, extra);
+assert.equal(multi.cash, cash);
+pack(multi, id);
+if (multi.deal) finish(multi, offer(multi));
+assert.equal(multi.visitors, 3);
+assert.equal(multi.d.happy, 1);
+assert.equal(multi.stock[id], 10 - q);
+assert.equal(multi.stock[extra], 9);
+console.log("Multiple items, visits and reopening passed");

@@ -87,111 +87,283 @@ export function Goods({ i }: { i: number }) {
   );
 }
 function Person({ n = 0, mood = "" }: { n?: number; mood?: string }) {
-  const lady = n % 2,
-    cloth = ["#fff5db", "#22a399", "#ffeac0", "#db5262", "#e6f7ef", "#7850a1"][
-      n % 6
-    ],
+  const child = n === 2 || n === 7,
+    senior = n === 3 || n === 4,
+    youth = n === 6 || n >= 8,
+    lady = n % 2 === 1 && n < 8,
+    cloth = [
+      "#fff5db",
+      "#22a399",
+      "#ffeac0",
+      "#db5262",
+      "#e6f7ef",
+      "#7850a1",
+      "#418aba",
+      "#f5a13b",
+      "#a58b55",
+      "#46705e",
+      "#355687",
+    ][n],
     skin = ["#984625", "#78361f", "#b55d32"][n % 3];
   return (
-    <svg viewBox="0 0 180 202" className="person">
+    <svg
+      viewBox="0 0 180 202"
+      className="person"
+      role="img"
+      aria-label={
+        [
+          "رجل بعمامة",
+          "شابة بثوب أخضر",
+          "ولد بشعر مجعد",
+          "حبوبة بنظارة",
+          "جد بلحية بيضاء",
+          "سيدة بثوب بنفسجي",
+          "شاب بطاقية",
+          "بنت بضفيرتين",
+          "المحلية",
+          "الضرائب",
+          "شرطي",
+        ][n]
+      }
+    >
       <g
-        stroke="#441f1b"
-        strokeWidth="3.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
+        transform={
+          child
+            ? "translate(22 47) scale(.76)"
+            : senior
+              ? "translate(-5 14) scale(1.055 .94)"
+              : youth
+                ? "translate(10 0) scale(.89 1)"
+                : undefined
+        }
       >
-        <path
-          fill={cloth}
-          d="M9 205Q10 140 58 134L90 120L122 134Q170 140 171 205"
-        />
-        <path
-          fill="#ae836a"
-          opacity=".4"
-          stroke="none"
-          d="M20 199l23-36-4 39h105l-8-41 27 41"
-        />
-        <path fill={skin} d="M70 114v23l20 19 20-19v-23" />
-        <path
-          fill={cloth}
-          d="M63 128l27 25 27-25 6 14-26 19v42H83v-42l-26-19Z"
-        />
-        {lady && (
+        <g
+          stroke="#441f1b"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        >
           <path
             fill={cloth}
-            d="M22 161Q13-6 91 7Q165 6 154 151L53 201L25 174L116 132Z"
+            d="M9 205Q10 140 58 134L90 120L122 134Q170 140 171 205"
           />
-        )}
-        <path
-          fill={skin}
-          d="M40 71Q17 65 28 94L42 101Q48 137 90 139Q132 137 138 101L152 94Q163 65 140 71L135 38H45Z"
-        />
-        <path
-          fill="#ffb359"
-          opacity=".22"
-          stroke="none"
-          d="M54 58h71q2 63-42 58-34-3-29-58"
-        />
-        {!lady && (
-          <>
-            <path fill={cloth} d="M127 46l16 77 20 11-14-94Z" />
+          <path
+            fill="#ae836a"
+            opacity=".4"
+            stroke="none"
+            d="M20 199l23-36-4 39h105l-8-41 27 41"
+          />
+          <path fill={skin} d="M70 114v23l20 19 20-19v-23" />
+          <path
+            fill={cloth}
+            d="M63 128l27 25 27-25 6 14-26 19v42H83v-42l-26-19Z"
+          />
+          {lady && !child && (
             <path
               fill={cloth}
-              d="M36 69Q14 53 26 36Q28 14 52 13Q90-9 130 13Q156 14 156 40Q166 60 141 70L86 55Z"
+              d="M22 161Q13-6 91 7Q165 6 154 151L53 201L25 174L116 132Z"
             />
+          )}
+          <path
+            fill={skin}
+            d="M40 71Q17 65 28 94L42 101Q48 137 90 139Q132 137 138 101L152 94Q163 65 140 71L135 38H45Z"
+          />
+          <path
+            fill="#ffb359"
+            opacity=".22"
+            stroke="none"
+            d="M54 58h71q2 63-42 58-34-3-29-58"
+          />
+          {!lady && !child && !youth && (
+            <>
+              <path fill={cloth} d="M127 46l16 77 20 11-14-94Z" />
+              <path
+                fill={cloth}
+                d="M36 69Q14 53 26 36Q28 14 52 13Q90-9 130 13Q156 14 156 40Q166 60 141 70L86 55Z"
+              />
+              <path
+                stroke="#ba9473"
+                fill="none"
+                d="M31 40Q89 43 136 20M40 61Q97 49 147 27M97 50l49 11M44 23l46 8"
+              />
+            </>
+          )}
+          {child && (
+            <g fill="#321e21">
+              {n === 7 &&
+                [28, 152].map((x) => (
+                  <g key={x}>
+                    {[80, 95, 110, 125, 140].map((y) => (
+                      <circle key={y} cx={x} cy={y} r="10" />
+                    ))}
+                    <rect
+                      x={x - 11}
+                      y="118"
+                      width="22"
+                      height="10"
+                      rx="4"
+                      fill="#ff6975"
+                    />
+                  </g>
+                ))}
+              <path d="M37 74Q16 13 89 12Q157 9 145 74L127 51Q86 66 58 49Z" />
+              {[36, 54, 72, 90, 108, 126, 144].map((x) => (
+                <circle
+                  stroke="none"
+                  key={x}
+                  cx={x}
+                  cy={24 + Math.abs(90 - x) * 0.42}
+                  r="17"
+                />
+              ))}
+              {n === 7 && (
+                <path
+                  d="M35 45Q90 -3 145 45"
+                  fill="none"
+                  stroke="#ff6975"
+                  strokeWidth="8"
+                />
+              )}
+            </g>
+          )}
+          {n >= 8 && (
+            <g>
+              <path fill={cloth} d="M32 37L23 24Q90 -6 157 24L148 37V49H32Z" />
+              <path fill="#253348" d="M32 42H148Q90 75 32 42" />
+              <path fill="#ffd578" d="M81 21h18v13l-9 6-9-6Z" />
+              <path
+                fill="#ffce61"
+                d="M26 150l28-11 4 9-27 12zm128 0-28-11-4 9 27 12z"
+              />
+              <rect
+                x="111"
+                y="163"
+                width="24"
+                height="15"
+                rx="3"
+                fill="#fff2bc"
+              />
+              {n === 9 && (
+                <g fill="#ffffff22">
+                  <circle cx="62" cy="84" r="16" />
+                  <circle cx="118" cy="84" r="16" />
+                  <path d="M78 84h24" />
+                </g>
+              )}
+              {n === 10 && (
+                <path
+                  fill="#301d19"
+                  d="M90 102q-12-6-26 8l26-4 26 4q-14-14-26-8Z"
+                />
+              )}
+            </g>
+          )}
+          {n === 6 && (
+            <>
+              <path fill="#382122" d="M36 73V36H144V73L123 54H56Z" />
+              <path fill="#fff3cd" d="M34 49V25Q90 2 146 25V49Z" />
+              <path
+                fill="none"
+                stroke="#237a86"
+                d="M36 33l11 9 11-9 11 9 11-9 11 9 11-9 11 9 11-9 11 9 10-9"
+              />
+            </>
+          )}
+          {n === 4 && (
             <path
-              stroke="#ba9473"
-              fill="none"
-              d="M31 40Q89 43 136 20M40 61Q97 49 147 27M97 50l49 11M44 23l46 8"
+              fill="#f1eee3"
+              d="M41 90Q59 134 90 124Q121 132 139 90Q133 148 90 157Q45 148 41 90Z"
             />
-          </>
-        )}
-        {[62, 118].map((x) => (
-          <g key={x}>
-            <ellipse fill="#261614" cx={x} cy="84" rx="5" ry="8" />
-            <circle fill="white" stroke="none" cx={x + 1} cy="81" r="2.6" />
+          )}
+          {[62, 118].map((x) => (
+            <g key={x}>
+              <ellipse
+                fill="#261614"
+                cx={x}
+                cy="84"
+                rx={child ? 7 : 5}
+                ry={child ? 9 : 8}
+              />
+              <circle fill="white" stroke="none" cx={x + 1} cy="81" r="2.6" />
+              <path
+                fill="none"
+                strokeWidth="5"
+                transform={
+                  "rotate(" +
+                  (mood === "bad"
+                    ? x === 62
+                      ? 30
+                      : -30
+                    : mood === "deal"
+                      ? 20
+                      : 0) +
+                  " " +
+                  x +
+                  " 70)"
+                }
+                d={"M" + (x - 10) + " 72q10-7 20-1"}
+              />
+              {!!lady && (
+                <circle
+                  cx={x === 62 ? 38 : 142}
+                  cy="106"
+                  r="6"
+                  fill="#ffd050"
+                />
+              )}
+            </g>
+          ))}
+          <path fill="none" d="M86 86q-10 13 5 10" />
+          {mood === "rush" && (
             <path
-              fill="none"
-              strokeWidth="5"
-              transform={
-                "rotate(" +
-                (mood === "bad"
-                  ? x === 62
-                    ? 30
-                    : -30
+              fill="#67daff"
+              strokeWidth="1.5"
+              d="M135 62q-15 22 0 22t0-22"
+            />
+          )}
+          <path
+            fill="#fff6da"
+            d={
+              mood === "rush"
+                ? "M83 114a7 6 0 1 0 14 0a7 6 0 1 0-14 0"
+                : mood === "bad"
+                  ? "M74 118q15-15 32 0Z"
                   : mood === "deal"
-                    ? 20
-                    : 0) +
-                " " +
-                x +
-                " 70)"
-              }
-              d={"M" + (x - 10) + " 72q10-7 20-1"}
+                    ? "M75 115l28-5Z"
+                    : "M70 108q20 6 40 0-20 31-40 0Z"
+            }
+          />
+          {!lady && !child && !youth && (
+            <path
+              fill={senior ? "#eee5d6" : "#391c18"}
+              d="M90 102q-12-6-26 8l26-4 26 4q-14-14-26-8Z"
             />
-            {!!lady && (
-              <circle cx={x === 62 ? 38 : 142} cy="106" r="6" fill="#ffd050" />
-            )}
-          </g>
-        ))}
-        <path fill="none" d="M86 86q-10 13 5 10" />
-        {mood === "rush" && (
-          <path fill="#67daff" strokeWidth="1.5" d="M135 62q-15 22 0 22t0-22" />
-        )}
-        <path
-          fill="#fff6da"
-          d={
-            mood === "rush"
-              ? "M83 114a7 6 0 1 0 14 0a7 6 0 1 0-14 0"
-              : mood === "bad"
-                ? "M74 118q15-15 32 0Z"
-                : mood === "deal"
-                  ? "M75 115l28-5Z"
-                  : "M70 108q20 6 40 0-20 31-40 0Z"
-          }
-        />
-        {!lady && (
-          <path fill="#391c18" d="M90 102q-12-6-26 8l26-4 26 4q-14-14-26-8Z" />
-        )}
-        {lady && <path fill={cloth} d="M34 120Q71 154 144 129L52 183Z" />}
+          )}
+          {lady && !child && (
+            <path fill={cloth} d="M34 120Q71 154 144 129L52 183Z" />
+          )}
+          {senior && (
+            <g strokeWidth="2" fill="none">
+              <path d="M50 100l14 3m66-3-14 3M73 63q17 5 34 0M78 58q12 4 24 0" />
+              {n === 3 && (
+                <g stroke="#4d2832" strokeWidth="4">
+                  <circle cx="62" cy="84" r="17" fill="#ffffff22" />
+                  <circle cx="118" cy="84" r="17" fill="#ffffff22" />
+                  <path d="M79 83h22M45 81l-12-4m102 4 12-4" />
+                </g>
+              )}
+            </g>
+          )}
+          {lady && !child && (
+            <path
+              d="M43 167Q103 144 141 139"
+              stroke="#ffdb7d"
+              strokeDasharray={n === 5 ? "3 10" : "9 6"}
+              strokeWidth="6"
+              fill="none"
+            />
+          )}
+        </g>
       </g>
     </svg>
   );

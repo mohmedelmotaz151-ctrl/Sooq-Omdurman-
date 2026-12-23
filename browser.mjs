@@ -57,6 +57,7 @@ try {
       for (const j of [0, 1])
         for (let k = 0; k < 2; k++)
           await p.locator("article button").nth(j).click();
+      if (width === 430) await p.locator("article button").nth(2).click();
       await click("المخزن");
       for (const j of [0, 1])
         await p.locator("article button:last-child").nth(j).click();
@@ -69,7 +70,7 @@ try {
       await p.locator("article button").nth(4).click();
       await click("المهام");
       await p.locator("article button").first().click();
-      assert.equal((await state()).cash, 3350);
+      assert.equal((await state()).cash, width === 430 ? 2820 : 3350);
       await click("الدكان");
       await click("افتح الدكان");
       await shot("shop");
@@ -94,13 +95,32 @@ try {
       assert.equal((await state()).cash, old.cash);
       assert((await state()).deal);
       for (let k = 1; k < 8; k++) {
+        if (k === 5) {
+          await p.waitForSelector(".inspection .choices");
+          await shot("official");
+          if (width === 390) {
+            await click("أرفض");
+            await shot("scale");
+            await p.locator(".inspection .wide").click();
+          } else await p.locator(".inspection button").first().click();
+          assert.equal((await state()).d.expense, width === 390 ? 200 : 100);
+        }
         await p.waitForSelector(".customer");
-        if (!(await state()).deal)
+        if (k === 2) await shot("basket");
+        if (k === 3) {
+          await shot("special");
+          assert(![0, 1].includes((await state()).id));
+          if (width === 430) await p.locator(".special .wide").click();
+          else await p.locator(".special .choices button").first().click();
+        } else if (!(await state()).deal)
           await p
             .locator(".item")
             .nth((await state()).id)
             .click();
-        if ((await state()).deal)
+        const cur = await state();
+        if (cur.phase === "open" && cur.extra >= 0 && !cur.deal)
+          await p.locator(".item").nth(cur.extra).click();
+        if ((await state()).deal && (await state()).phase === "open")
           await p.locator(".choices button").first().click();
       }
       await p.waitForSelector(".bill");
