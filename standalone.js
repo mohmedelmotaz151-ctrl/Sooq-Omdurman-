@@ -10,7 +10,6 @@ const { outputFiles } = await build({
   define: {
     "import.meta.env.PROD": "false",
     "import.meta.env.DEV": "false",
-    "import.meta.env.VITE_ADMOB_REWARDED_ID": "undefined",
     "process.env.NODE_ENV": '"production"',
   },
 });
