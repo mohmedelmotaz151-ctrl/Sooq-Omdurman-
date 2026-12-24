@@ -97,6 +97,8 @@ export function fresh() {
     visitors: 0,
     limit: 8,
     rescue: false,
+    // Optional rewarded-ad placements used today (reset by game day).
+    ads: { day: 1, stock: 0, cash: 0, request: 0, build: 0 },
   };
 }
 export type Game = ReturnType<typeof fresh>;

@@ -173,6 +173,8 @@ export function migrate(data: any, now = Date.now()): Game {
   };
   for (const key of ["stock", "value", "prices", "sell"] as const)
     g[key] = start[key].map((v, i) => data[key]?.[i] ?? v);
+  if (!g.ads || typeof g.ads !== "object")
+    g.ads = { day: g.day, stock: 0, cash: 0, request: 0, build: 0 };
   return g;
 }
 export function owned(s: Site) {

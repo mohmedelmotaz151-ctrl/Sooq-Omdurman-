@@ -85,6 +85,15 @@ import {
 } from "./game";
 import { wake, music, fx } from "./sound";
 import { rewarded, rewardedAvailable, startAppOpenAd } from "./ads";
+import {
+  adLeft,
+  cashReward,
+  grantCashReward,
+  grantRequestReward,
+  grantStockReward,
+  requestShortfall,
+  stockRewardQty,
+} from "./rewards";
 const key = "orkeit.souq.v1",
   prefs = key + ".settings";
 let saved = false,
@@ -285,7 +294,8 @@ export function start({
       return () => clearInterval(timer);
     }, []);
     useEffect(() => {
-      if (summary || page !== 0 || !live || due || scale || official) return;
+      if (summary || page !== 0 || !live || due || scale || official || adBusy)
+        return;
       if (warning) sound(5);
       const timer = setInterval(
         () => {
@@ -314,7 +324,33 @@ export function start({
         warning ? 1450 : exit ? 850 : 1000,
       );
       return () => clearInterval(timer);
-    }, [page, live, exit, warning, scale, official, due, summary]);
+    }, [page, live, exit, warning, scale, official, due, summary, adBusy]);
+    // All rewarded placements are optional: nothing runs unless the player
+    // taps, and the grant is applied only on the earned-reward event.
+    async function runRewarded(apply: () => string) {
+      if (adBusy) return;
+      setAdBusy(true);
+      setAdMsg("جارٍ تحميل الإعلان…");
+      try {
+        const result = await rewarded();
+        if (result.earned) {
+          const done = apply();
+          setAdMsg(done);
+          if (done) {
+            sound(3);
+            notify(done);
+          }
+        } else {
+          const failure =
+            result.message || "لم يكتمل الإعلان، فلم تُمنح المكافأة.";
+          setAdMsg(failure);
+          notify(failure);
+        }
+      } finally {
+        setAdBusy(false);
+        refresh();
+      }
+    }
     function claim(n: number, action: () => void) {
       action();
       g.cash += n;
@@ -487,6 +523,28 @@ export function start({
               </>
             )}
             {[16, 17].includes(j) && <small>سريع التلف</small>}
+            {page === 2 && rewardedAvailable && (
+              <button
+                className="gold"
+                disabled={
+                  adBusy || !adLeft(g, "stock") || stockRewardQty(g, j) <= 0
+                }
+                onClick={() =>
+                  runRewarded(() => {
+                    const qty = grantStockReward(g, j);
+                    return qty
+                      ? "أُضيف " + names[j] + " × " + qty + " إلى المخزن"
+                      : "";
+                  })
+                }
+              >
+                {!adLeft(g, "stock")
+                  ? "مكافآت اليوم انتهت"
+                  : stockRewardQty(g, j) <= 0
+                    ? "المخزن ممتلئ"
+                    : "+" + stockRewardQty(g, j) + " • إعلان مكافأة"}
+              </button>
+            )}
           </section>
           {page === 1 ? (
             <button
@@ -547,6 +605,30 @@ export function start({
         <div className="note">
           دفتر الديون • {g.debts.reduce((v, x) => v + x.amount, 0)} ج{ledger}
         </div>
+        {rewardedAvailable && (
+          <article>
+            <Coins />
+            <section>
+              مكافأة مالية
+              <small>اختياري • باقي اليوم {adLeft(g, "cash")} من ٣</small>
+            </section>
+            <button
+              className="gold"
+              disabled={adBusy || !adLeft(g, "cash")}
+              onClick={() =>
+                runRewarded(() => {
+                  const amount = grantCashReward(g);
+                  return amount ? "مكافأة مالية +" + amount + " ج" : "";
+                })
+              }
+            >
+              {adBusy
+                ? "جارٍ التحميل…"
+                : "+" + cashReward(g) + " ج • إعلان مكافأة"}
+            </button>
+          </article>
+        )}
+        {adMsg && page === 4 && <p className="note">{adMsg}</p>}
         {[
           [
             "هدية الدخول اليومية",
@@ -965,6 +1047,28 @@ export function start({
                           <small>
                             غير متوفر في المخزن • اقترح بديلاً أو اعتذر
                           </small>
+                          {rewardedAvailable && adLeft(g, "request") > 0 && (
+                            <button
+                              className="gold wide"
+                              disabled={exit || adBusy}
+                              onClick={() =>
+                                runRewarded(() => {
+                                  const qty = grantRequestReward(g);
+                                  return qty
+                                    ? "وصل " + names[i] + " × " + qty + "، جهّز الطلب"
+                                    : "";
+                                })
+                              }
+                            >
+                              {adBusy
+                                ? "جارٍ تحميل الإعلان…"
+                                : "شاهد إعلاناً واحصل على " +
+                                  names[i] +
+                                  " × " +
+                                  requestShortfall(g) +
+                                  " الآن • إعلان مكافأة"}
+                            </button>
+                          )}
                           <div className="choices rack">
                             {g.shelf
                               .filter((j) => g.stock[j] > 0)
@@ -1003,6 +1107,30 @@ export function start({
                     </button>
                   ) : (
                     <>
+                      {rewardedAvailable &&
+                        requestShortfall(g) > 0 &&
+                        adLeft(g, "request") > 0 && (
+                          <button
+                            className="gold wide"
+                            disabled={exit || adBusy}
+                            onClick={() =>
+                              runRewarded(() => {
+                                const qty = grantRequestReward(g);
+                                return qty
+                                  ? "وصل " + names[i] + " × " + qty + "، جهّز الطلب"
+                                  : "";
+                              })
+                            }
+                          >
+                            {adBusy
+                              ? "جارٍ تحميل الإعلان…"
+                              : "الكمية لا تكفي • شاهد إعلاناً واحصل على " +
+                                names[i] +
+                                " × " +
+                                requestShortfall(g) +
+                                " • إعلان مكافأة"}
+                          </button>
+                        )}
                       <h3>
                         {tutorial
                           ? "٣ • اضغط على " + names[i] + " لتجهيز الكيس"
