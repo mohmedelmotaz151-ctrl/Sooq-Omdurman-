@@ -68,7 +68,7 @@ import {
   type Game,
 } from "./game";
 import { wake, music, fx } from "./sound";
-import { rewarded } from "./ads";
+import { rewarded, rewardedAvailable, startAppOpenAd } from "./ads";
 const key = "orkeit.souq.v1",
   prefs = key + ".settings";
 let saved = false,
@@ -124,7 +124,9 @@ export function start({
     const [, render] = useReducer((x) => x + 1, 0);
     const [page, go] = useState(-1),
       [msg, set] = useState(""),
-      [qty, Q] = useState(5);
+      [qty, Q] = useState(5),
+      [adBusy, setAdBusy] = useState(false),
+      [adMsg, setAdMsg] = useState("");
     const d = g.d,
       i = g.id,
       tutorial = g.day === 1 && !g.visitors;
@@ -181,6 +183,9 @@ export function start({
       save();
       go(prep && !g.stock.some(Boolean) ? 1 : 0);
     }
+    useEffect(() => {
+      startAppOpenAd();
+    }, []);
     useEffect(() => {
       const timer = setInterval(() => {
         if (opt[0] && !opt[3]) music();
@@ -932,16 +937,50 @@ export function start({
                     <span>غاضبون {d.angry}</span>
                   </div>
                 </div>
-                {import.meta.env.DEV && profit(g) > 0 && !d.double && (
-                  <button
-                    className="gold wide"
-                    onClick={async () => {
-                      if ((await rewarded()) && !d.double)
-                        claim(profit(g), () => (d.double = true));
-                    }}
-                  >
-                    ضاعف الربح • إعلان اختبار
-                  </button>
+                {rewardedAvailable && profit(g) > 0 && !d.double && (
+                  <>
+                    <button
+                      className="gold wide"
+                      disabled={adBusy}
+                      onClick={async () => {
+                        if (adBusy) return;
+                        const reportDay = g.day;
+                        const reportData = d;
+                        const reportProfit = profit(g);
+                        setAdBusy(true);
+                        setAdMsg("جارٍ تحميل الإعلان…");
+                        try {
+                          const result = await rewarded();
+                          if (
+                            result.earned &&
+                            g.day === reportDay &&
+                            g.d === reportData &&
+                            g.phase === "report" &&
+                            !reportData.double
+                          ) {
+                            setAdMsg("");
+                            claim(reportProfit, () => (reportData.double = true));
+                          } else if (result.earned) {
+                            setAdMsg(
+                              "اكتمل الإعلان بعد تغيّر التقرير، فلم تُضاعف أرباح يوم آخر.",
+                            );
+                          } else {
+                            setAdMsg(
+                              result.message ||
+                                "لم يكتمل الإعلان، فلم تُضاعف الأرباح.",
+                            );
+                          }
+                        } finally {
+                          setAdBusy(false);
+                        }
+                      }}
+                    >
+                      {adBusy
+                        ? "جارٍ تحميل الإعلان…"
+                        : "ضاعف الربح • إعلان مكافأة"}
+                    </button>
+                    {adMsg && <p className="note">{adMsg}</p>}
+                  </>
                 )}
                 <button className="wide" onClick={() => go(4)}>
                   <Gift />
