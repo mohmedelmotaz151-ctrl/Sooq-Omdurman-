@@ -1,3 +1,14 @@
+import { Projects, ProjectGoals } from "./ProjectPanel";
+import {
+  plans,
+  tick,
+  migrate,
+  products,
+  minute,
+  duration,
+  reason,
+} from "./projects";
+import { Factory } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/alexandria";
@@ -81,8 +92,8 @@ function read(k: string) {
   }
 }
 const data = read(key);
-let g: Game = data?.version === 1 ? { ...fresh(), ...data } : fresh();
-saved = data?.version === 1;
+let g: Game = migrate(data);
+saved = [1, 2].includes(data?.version);
 const opt: boolean[] = read(prefs) || [true, true, true, false];
 function save() {
   try {
@@ -95,8 +106,8 @@ function save() {
 function sound(i: number) {
   if (opt[1] && !opt[3]) fx(i);
 }
-const tabs = ["الدكان", "الجملة", "المخزن", "الترقيات", "المهام"],
-  icons = [Store, ShoppingBasket, Boxes, Hammer, Trophy];
+const tabs = ["الدكان", "الجملة", "المخزن", "الترقيات", "المهام", "المشاريع"],
+  icons = [Store, ShoppingBasket, Boxes, Hammer, Trophy, Factory];
 const tools = [
   ShelvingUnit,
   Warehouse,
@@ -164,7 +175,82 @@ export function start({
           ),
       );
     const today = new Date().toDateString();
+    const [summary, showSummary] = useState(""),
+      [toast, notify] = useState("");
+    useEffect(() => {
+      if (!toast) return;
+      const t = setTimeout(() => notify(""), 3200);
+      return () => clearTimeout(t);
+    }, [toast]);
+    function pulse(away = false) {
+      if (!saved) return;
+      const { added, stopped, elapsed } = tick(g);
+      const lines = added.flatMap((n, j) => (n ? [names[j] + " × " + n] : []));
+      const messages = stopped.map((k) => plans[k].name + " • " + reason(g, k));
+      if (away && elapsed > 0 && lines.length) showSummary(lines.join("، "));
+      else if (messages.length || lines.length)
+        notify(
+          messages[0] ||
+            "اكتمل الإنتاج • " +
+              lines.slice(0, 2).join("، ") +
+              (lines.length > 2 ? " …" : ""),
+        );
+    }
+    useEffect(() => {
+      function resume() {
+        if (saved && !document.hidden) {
+          pulse(true);
+          save();
+          render();
+        }
+      }
+      function hide() {
+        if (saved) {
+          pulse();
+          save();
+        }
+      }
+      function visibility() {
+        if (document.hidden) hide();
+        else resume();
+      }
+      resume();
+      document.addEventListener("visibilitychange", visibility);
+      window.addEventListener("pagehide", hide);
+      window.addEventListener("pageshow", resume);
+      return () => {
+        document.removeEventListener("visibilitychange", visibility);
+        window.removeEventListener("pagehide", hide);
+        window.removeEventListener("pageshow", resume);
+      };
+    }, []);
+    useEffect(() => {
+      if (
+        !saved ||
+        document.hidden ||
+        !g.production.sites.some((s) => s.units.length)
+      )
+        return;
+      let delay = minute;
+      g.production.sites.forEach((s, k) => {
+        if (s.units.length && !reason(g, k))
+          delay = Math.min(delay, duration(plans[k], s) - Math.max(...s.units));
+      });
+      const t = setTimeout(
+        () => {
+          if (!document.hidden) {
+            pulse();
+            save();
+            render();
+          }
+        },
+        Math.max(20, delay + g.production.clock - Date.now()),
+      );
+      return () => clearTimeout(t);
+    });
     function refresh() {
+      pulse();
+
       save();
       render();
     }
@@ -188,7 +274,7 @@ export function start({
       return () => clearInterval(timer);
     }, []);
     useEffect(() => {
-      if (page !== 0 || !live || due || scale || official) return;
+      if (summary || page !== 0 || !live || due || scale || official) return;
       if (warning) sound(5);
       const timer = setInterval(
         () => {
@@ -221,7 +307,7 @@ export function start({
         warning ? 1450 : exit ? 850 : 1000,
       );
       return () => clearInterval(timer);
-    }, [page, live, exit, warning, scale, official, due]);
+    }, [page, live, exit, warning, scale, official, due, summary]);
     function claim(n: number, action: () => void) {
       action();
       g.cash += n;
@@ -324,7 +410,15 @@ export function start({
         بضاعة إنقاذ مجانية • حتى ١٢ سكر
       </button>
     );
-    const list = names.slice(0, count(g)).map((name, j) => {
+    const list = (
+      page === 1 || page === 2
+        ? [
+            ...(page === 2 ? products(g) : []),
+            ...Array.from({ length: count(g) }, (_, i) => i),
+          ]
+        : []
+    ).map((j) => {
+      const name = names[j];
       const a = g.stock[j],
         p = g.prices[j],
         ratio = p / base[j],
@@ -357,10 +451,11 @@ export function start({
                     <button
                       key={k}
                       disabled={
-                        g.sell[j] + v < base[j] || g.sell[j] + v > base[j] * 2
+                        (v < 0 && g.sell[j] + v < base[j]) ||
+                        (v > 0 && g.sell[j] + v > base[j] * 2)
                       }
                       onClick={() => {
-                        g.sell[j] += v;
+                        g.sell[j] = Math.max(base[j], g.sell[j] + v);
                         refresh();
                       }}
                     >
@@ -371,7 +466,7 @@ export function start({
                 </div>
               </>
             )}
-            {j >= 16 && <small>سريع التلف</small>}
+            {[16, 17].includes(j) && <small>سريع التلف</small>}
           </section>
           {page === 1 ? (
             <button
@@ -421,6 +516,13 @@ export function start({
     const tasks = (
       <>
         <h2>المهام والمكافآت</h2>
+        <ProjectGoals
+          g={g}
+          change={() => {
+            sound(3);
+            refresh();
+          }}
+        />
         <div className="note">
           دفتر الديون • {g.debts.reduce((v, x) => v + x.amount, 0)} ج{ledger}
         </div>
@@ -474,7 +576,20 @@ export function start({
       </>
     );
     return (
-      <main onPointerDown={wake} onKeyDown={wake}>
+      <main
+        onClickCapture={() => {
+          if (
+            saved &&
+            (page === 5 || g.production.sites.some((s) => s.units.length))
+          ) {
+            pulse();
+            save();
+            render();
+          }
+        }}
+        onPointerDown={wake}
+        onKeyDown={wake}
+      >
         {error && <div className="note">تعذّر الحفظ، تحقّق من مساحة الجهاز</div>}
         {page === -1 ? (
           <div className="menu">
@@ -539,6 +654,7 @@ export function start({
                 <h2>طريقة اللعب</h2>
                 {[
                   "اشترِ من سوق الجملة قبل فتح الدكان. راقب الأسعار واحتفظ بجزء من رأس المال.",
+                  "اشترِ مشروعاً لإنتاج البضاعة تلقائياً. كل ترقية تختصر دقيقة. أوقف المصنع لحفظ المواد الخام. تجد الإنتاج في المخزن والمكافآت في المهام.",
                   "اختر صنفين في المخزن وضعهما على الرفّين. اضبط سعر الوحدة بأزرار الجمع والطرح.",
                   "افتح الدكان واضغط على صنف الطلب قبل انتهاء الصبر. تُعبّأ الكمية كاملة بلمسة واحدة.",
                   "بعض الزبائن يطلبون الآجل بعد تجهيز الطلب. راجع دفتر الديون في المهام واستلم المبلغ عند فتح الدكان غداً.",
@@ -1006,7 +1122,15 @@ export function start({
               </>
             ) : (
               <div className="scroll" key={page}>
-                {page === 4 ? (
+                {page === 5 ? (
+                  <Projects
+                    g={g}
+                    change={() => {
+                      sound(2);
+                      refresh();
+                    }}
+                  />
+                ) : page === 4 ? (
                   tasks
                 ) : page === 3 ? (
                   <>
@@ -1064,7 +1188,8 @@ export function start({
                     {list}
                     <div className="note">
                       {lvl(g) < 5
-                        ? "تُفتح لاحقاً • " + names.slice(count(g)).join(" • ")
+                        ? "تُفتح لاحقاً • " +
+                          names.slice(count(g), 18).join(" • ")
                         : "كل البضائع متاحة"}
                     </div>
                   </>
@@ -1081,6 +1206,28 @@ export function start({
                 nav
               ))}
           </>
+        )}
+        {toast && !summary && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
+        {summary && (
+          <div className="summary" role="dialog" aria-modal="true">
+            <section>
+              <Factory size={40} />
+              <h3>أثناء غيابك أنتجت مشاريعك</h3>
+              <p>{summary}</p>
+              <small>يشمل الإنتاج المستخدم في التصنيع • حتى ٨ ساعات</small>
+              <button
+                autoFocus
+                className="wide"
+                onClick={() => showSummary("")}
+              >
+                تمام
+              </button>
+            </section>
+          </div>
         )}
       </main>
     );

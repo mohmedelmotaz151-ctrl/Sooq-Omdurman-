@@ -21,6 +21,7 @@ const colors = [
   "#fb9e95",
 ];
 export function Goods({ i }: { i: number }) {
+  if (i >= 18) return <Craft i={i} />;
   const c = colors[i];
   return (
     <svg viewBox="0 0 76 72" aria-label={names[i]} role="img">
@@ -524,4 +525,99 @@ function Street({ level = 1 }) {
 }
 export async function fetchCharacters() {
   return { Character: Person, Buildings: Street };
+}
+
+function Craft({ i }: { i: number }) {
+  const tone = [
+    "#d8a459",
+    "#ebc388",
+    "#b26532",
+    "#f8d062",
+    "#703323",
+    "#b24b28",
+    "#79402d",
+    "#389672",
+    "#b72f54",
+    "#b75421",
+    "#e47624",
+    "#ffb53e",
+    "#f5efe0",
+    "#935088",
+    "#d9451a",
+  ][i - 18];
+  const jar = [18, 20, 22, 28].includes(i);
+  return (
+    <svg viewBox="0 0 76 72" aria-label={names[i]} role="img">
+      <ellipse cx="38" cy="65" rx="30" ry="5" fill="#77351e33" />
+      <g stroke="#57291b" strokeLinejoin="round" strokeWidth="2.4">
+        {i === 30 ? (
+          <>
+            <path
+              fill={tone}
+              d="M27 8L13 16 3 39 15 45 22 31 17 65H59L54 31 61 45 73 39 63 16 49 8Q38 21 27 8Z"
+            />
+            <path fill="#e1ac4f" d="M27 8L38 23 49 8 43 6 38 13 33 6Z" />
+            <path d="M38 21V36m5-7h8" />
+          </>
+        ) : i === 31 ? (
+          <>
+            <path
+              d="M32 27Q17 18 31 8M45 23Q55 15 44 5"
+              stroke="#aa8189"
+              fill="none"
+            />
+            <path fill={tone} d="M11 26H65L54 46H22ZM27 46L19 64H57L49 46Z" />
+            <path fill="#ffc44d" d="M13 30H63L60 36H16ZM22 44H54V50H22Z" />
+          </>
+        ) : [19, 23, 29].includes(i) ? (
+          <>
+            <path fill="#ffcb68" d="M5 26L20 12H57L71 26 63 62H13Z" />
+            <path fill="#fff4d3" d="M5 26H71L63 52H13Z" />
+            {[22, 38, 54].map((x) => (
+              <g key={x}>
+                <ellipse cx={x} cy="39" rx="7" ry="10" fill={tone} />
+                <path stroke="#ffde80" d={"M" + x + " 34v9"} />
+              </g>
+            ))}
+          </>
+        ) : (
+          <>
+            <path
+              fill={tone}
+              d={
+                jar
+                  ? "M19 15Q12 22 13 31V57Q13 66 24 66H52Q63 66 63 57V31Q64 22 57 15Z"
+                  : [26, 27].includes(i)
+                    ? "M21 10H55L59 22V65H17V22Z"
+                    : "M15 9H61L57 26 66 64H10L19 26Z"
+              }
+            />
+            <rect
+              fill={i % 2 ? "#f8b748" : "#569374"}
+              x="15"
+              y="6"
+              width="46"
+              height="11"
+              rx="3"
+            />
+            <circle cx="38" cy="40" r="16" fill="#fff4ce" />
+            {i === 24 ? (
+              <ellipse fill={tone} cx="38" cy="40" rx="7" ry="10" />
+            ) : (
+              <path
+                fill={tone}
+                d={
+                  i % 3 === 0
+                    ? "M38 29Q20 50 38 50Q56 50 38 29Z"
+                    : i % 3 === 1
+                      ? "M38 30L42 36 49 40 42 44 38 51 34 44 27 40 34 36Z"
+                      : "M28 48Q25 31 48 31Q50 52 28 48Z"
+                }
+              />
+            )}
+          </>
+        )}
+      </g>
+    </svg>
+  );
 }

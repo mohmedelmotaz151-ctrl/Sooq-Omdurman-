@@ -1,9 +1,12 @@
+import { economy } from "./projects";
 export const names =
-  "سكر،شاي،بن،ذرة،تمر،فول سوداني،سمسم،بهارات،صابون،زيت،عسل،كركديه،عرديب،قماش،أحذية،عطور،فواكه،حلويات".split(
+  "سكر،شاي،بن،ذرة،تمر،فول سوداني،سمسم،بهارات،صابون،زيت،عسل،كركديه،عرديب،قماش،أحذية،عطور،فواكه،حلويات،طحينة،حلاوة طحينية،دكوة،دقيق ذرة،دبس تمر،تمر محشو فاخر،قهوة محمصة فاخرة،شاي بهارات معلب،عصير كركديه معلب،عصير عرديب معلب،مربى فواكه،حلوى فاخرة،جلابية جاهزة،بخور سوداني،خلطة بهارات فاخرة".split(
     "،",
   );
 export const base = [
-  55, 80, 95, 45, 70, 40, 60, 75, 35, 90, 140, 85, 65, 160, 220, 200, 110, 120,
+  55, 80, 95, 45, 70, 40, 60, 75, 285, 225, 140, 85, 65, 160, 220, 200, 110,
+  225, 175, 310, 120, 135, 290, 285, 365, 320, 310, 255, 375, 390, 445, 380,
+  315,
 ];
 export const upgrades = [
   "رفوف إضافية",
@@ -48,7 +51,8 @@ const daily = () => ({
 });
 export function fresh() {
   return {
-    version: 1,
+    version: 2,
+    production: economy(),
     person: 0,
     scalePrice: 200,
     credit: false,
@@ -67,7 +71,7 @@ export function fresh() {
     xp: 0,
     event: 0,
     phase: "prep",
-    prices: [50, 80, 106, 45, 62, 40, 65, 64, 39, 90, ...base.slice(10)],
+    prices: [50, 80, 106, 45, 62, 40, 65, 64, 285, 225, ...base.slice(10)],
     stock: base.map(() => 0),
     value: base.map(() => 0),
     sell: base.map((n) => Math.round(n * 1.55)),
@@ -190,6 +194,16 @@ export function arrive(g: Game) {
           ? available
           : g.shelf,
   );
+  if (
+    available.some((i) => i >= 18) &&
+    available.includes(g.id) &&
+    !seasonal.length
+  ) {
+    const weighted = available.flatMap((i) =>
+      Array(Math.max(1, Math.round(8 / Math.sqrt(base[i] / 55)))).fill(i),
+    );
+    g.id = pick(weighted);
+  }
   if (g.visitors === 0 && g.day === 1) g.id = available[0];
   if (g.visitors % 6 === 3) {
     const hidden = base
@@ -201,6 +215,7 @@ export function arrive(g: Game) {
   }
   g.q = Math.min(Math.max(1, g.stock[g.id]), 1 + Math.floor(Math.random() * 3));
   if (g.day === 1 && !g.visitors) g.q = 1;
+  if (g.id >= 18) g.q = 1;
   const other = available.filter((j) => j !== g.id);
   g.packed = -1;
   g.extra =
@@ -361,7 +376,7 @@ export function next(g: Game) {
   );
 }
 
-function removeStock(g: Game, i: number, q: number) {
+export function removeStock(g: Game, i: number, q: number) {
   const c = Math.round((g.value[i] * q) / g.stock[i]);
   g.stock[i] -= q;
   g.value[i] -= c;

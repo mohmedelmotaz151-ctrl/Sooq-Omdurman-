@@ -69,7 +69,11 @@ try {
       await shot("upgrades");
       await p.locator("article button").nth(4).click();
       await click("المهام");
-      await p.locator("article button").first().click();
+      await p
+        .locator("article")
+        .filter({ hasText: "هدية الدخول" })
+        .getByRole("button")
+        .click();
       assert.equal((await state()).cash, width === 430 ? 2820 : 3350);
       await click("الدكان");
       await click("افتح الدكان");

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx test.ts",
+    "test": "tsx test.ts && tsx projects.test.ts",
     "build": "tsc --noEmit && vite build && node offline.js",
     "dev": "vite",
     "standalone": "node standalone.js",
