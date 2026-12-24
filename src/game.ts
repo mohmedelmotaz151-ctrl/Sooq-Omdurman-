@@ -1,3 +1,22 @@
+import {
+  rank,
+  cap,
+  slots,
+  guests,
+  effective,
+  cooling,
+  workTime,
+  wholesale,
+  delivery,
+  promptPay,
+  protection,
+  curve,
+  cut,
+  dailyCost,
+  rents,
+  specialty,
+} from "./shop";
+export { cap, slots, costs } from "./shop";
 import { economy } from "./projects";
 export const names =
   "سكر،شاي،بن،ذرة،تمر،فول سوداني،سمسم،بهارات،صابون،زيت،عسل،كركديه،عرديب،قماش،أحذية،عطور،فواكه،حلويات،طحينة،حلاوة طحينية،دكوة،دقيق ذرة،دبس تمر،تمر محشو فاخر،قهوة محمصة فاخرة،شاي بهارات معلب،عصير كركديه معلب،عصير عرديب معلب،مربى فواكه،حلوى فاخرة،جلابية جاهزة،بخور سوداني،خلطة بهارات فاخرة".split(
@@ -8,27 +27,7 @@ export const base = [
   225, 175, 310, 120, 135, 290, 285, 365, 320, 310, 255, 375, 390, 445, 380,
   315,
 ];
-export const upgrades = [
-  "رفوف إضافية",
-  "مخزن أكبر",
-  "ثلاجة",
-  "لافتة مزخرفة",
-  "مروحة",
-  "إضاءة",
-  "مساعد بائع",
-  "صبي توصيل",
-];
-export const costs = [650, 800, 950, 550, 450, 600, 1700, 1400];
-export const effects = [
-  "رفّان جديدان",
-  "سعة ٤٠ لكل صنف",
-  "تحمي الفواكه والحلويات",
-  "زبونان إضافيان",
-  "٥ ثوانٍ للصبر",
-  "سمعة إضافية مع البيع",
-  "يخدم المتأخرين تلقائياً",
-  "٥ جنيهات إضافية لكل وحدة",
-];
+export const suggested = (i: number) => Math.round(base[i] * 1.55);
 export const events = [
   "صباح هادئ في السوق",
   "زحمة الجمعة • زبائن أكثر",
@@ -51,7 +50,15 @@ const daily = () => ({
 });
 export function fresh() {
   return {
-    version: 2,
+    version: 3,
+    shop: 1,
+    expanding: null as null | { start: number; end: number; boosted: boolean },
+    shopPrizes: [] as number[],
+    helped: 0,
+    outage: false,
+    deliveryOrder: false,
+    bulk: false,
+    loss: "",
     production: economy(),
     person: 0,
     scalePrice: 200,
@@ -74,7 +81,7 @@ export function fresh() {
     prices: [50, 80, 106, 45, 62, 40, 65, 64, 285, 225, ...base.slice(10)],
     stock: base.map(() => 0),
     value: base.map(() => 0),
-    sell: base.map((n) => Math.round(n * 1.55)),
+    sell: base.map((_, i) => suggested(i)),
     shelf: [] as number[],
     up: [] as number[],
     week: 0,
@@ -93,17 +100,19 @@ export function fresh() {
   };
 }
 export type Game = ReturnType<typeof fresh>;
-export const lvl = (g: Game) => Math.min(5, 1 + Math.floor(g.xp / 10));
+export const lvl = (g: Game) =>
+  Math.max(g.shop, Math.min(5, 1 + Math.floor(g.xp / 10)));
 export const count = (g: Game) => [0, 10, 13, 15, 16, 18][lvl(g)];
-export const cap = (g: Game) => (g.up.includes(1) ? 40 : 20);
-export const slots = (g: Game) => (g.up.includes(0) ? 4 : 2);
 export const profit = (g: Game) =>
   g.d.sales - g.d.cost - g.d.expense - g.d.rent;
 export function buy(g: Game, i: number, n: number) {
-  const p = g.prices[i] * n;
+  const p = wholesale(g, i) * n;
   if (
     g.phase != "prep" ||
-    i >= count(g) ||
+    !Number.isSafeInteger(n) ||
+    !Number.isInteger(i) ||
+    i < 0 ||
+    (i >= count(g) && !specialty(g).includes(i)) ||
     n <= 0 ||
     p > g.cash ||
     g.stock[i] + n > cap(g)
@@ -167,7 +176,7 @@ export function customerName(id: number) {
 export const firm = (g: Game) => g.person % 6 === 1;
 export const rushed = (g: Game) => g.person % 6 === 2;
 export const patience = (g: Game) =>
-  (rushed(g) ? 8 : 16) + (g.up.includes(4) ? 5 : 0);
+  (rushed(g) ? 8 : 16) + cooling(rank(g, 4)) + rank(g, 13);
 const pick = (a: number[]) => a[Math.floor(Math.random() * a.length)];
 export function arrive(g: Game) {
   g.credit = false;
@@ -211,18 +220,29 @@ export function arrive(g: Game) {
       .map((_, j) => j)
       .filter((j) => !g.shelf.includes(j));
     const stored = hidden.filter((j) => g.stock[j] > 0);
-    g.id = pick(stored.length ? stored : hidden);
+    if (hidden.length) g.id = pick(stored.length ? stored : hidden);
   }
   g.q = Math.min(Math.max(1, g.stock[g.id]), 1 + Math.floor(Math.random() * 3));
   if (g.day === 1 && !g.visitors) g.q = 1;
   if (g.id >= 18) g.q = 1;
+  g.bulk = g.shop === 5 && g.visitors % 8 === 6;
+  if (g.bulk) g.q = Math.min(Math.max(1, g.stock[g.id]), 8);
+  else if (g.day > 1 && g.stock[g.id] && g.id < 18)
+    g.q = Math.min(
+      g.stock[g.id],
+      g.q +
+        Number(g.shop >= 4) +
+        Number(Math.random() < curve(rank(g, 13)) * 0.04),
+    );
+  g.deliveryOrder = rank(g, 7) > 0 && Math.random() < rank(g, 7) * 0.12;
   const other = available.filter((j) => j !== g.id);
   g.packed = -1;
   g.extra =
     other.length &&
     g.stock[g.id] &&
     g.shelf.includes(g.id) &&
-    (g.visitors === 2 || (g.visitors > 3 && Math.random() < 0.32))
+    (g.visitors === 2 ||
+      (g.visitors > 3 && Math.random() < (g.shop >= 3 ? 0.54 : 0.32)))
       ? pick(other)
       : -1;
   g.left = patience(g);
@@ -237,9 +257,9 @@ export function openShop(g: Game) {
       ? 8
       : 11 +
         Math.floor(g.rep / 20) +
-        (g.up.includes(3) ? 2 : 0) +
+        guests(g) +
         (g.event === 1 ? 4 : g.event === 4 ? -3 : 0);
-  g.time = g.day === 1 ? 100 : 135;
+  g.time = workTime(g);
   if (g.debts.some((d) => d.due <= g.day)) g.phase = "repay";
   else arrive(g);
 }
@@ -257,9 +277,13 @@ export function collect(g: Game) {
 export const total = (g: Game) => g.sell[g.id] * g.q + (g.sell[g.extra] ?? 0);
 export const offer = (g: Game) =>
   Math.round(
-    Math.min(total(g) * 0.8, (base[g.id] * g.q + (base[g.extra] ?? 0)) * 1.34),
+    Math.min(
+      total(g) * (0.8 + rank(g, 8) * 0.02),
+      (base[g.id] * g.q + (base[g.extra] ?? 0)) * (1.34 + rank(g, 8) * 0.03),
+    ),
   );
-export const middle = (g: Game) => Math.round(total(g) * 0.91);
+export const middle = (g: Game) =>
+  Math.round(total(g) * (0.91 + rank(g, 8) * 0.01));
 export const highPrice = (g: Game) =>
   [g.id, g.extra].some((j) => j >= 0 && g.sell[j] > base[j] * 1.7);
 export function pack(g: Game, item = g.id) {
@@ -292,7 +316,9 @@ export function bargain(g: Game, k: number) {
   if (!g.deal || g.phase !== "open") return "";
   const accepted =
     k === 0 ||
-    (!firm(g) && Math.random() < (k === 1 ? 0.82 : highPrice(g) ? 0.18 : 0.49));
+    (!firm(g) &&
+      Math.random() <
+        0.02 * rank(g, 8) + (k === 1 ? 0.82 : highPrice(g) ? 0.18 : 0.49));
   return finish(g, accepted ? [offer(g), middle(g), total(g)][k] : 0);
 }
 export function finish(g: Game, p: number) {
@@ -305,9 +331,17 @@ export function finish(g: Game, p: number) {
       d.cost += removeStock(g, g.extra, 1);
       if (g.extra === 0) d.sugar++;
     }
-    p += g.up.includes(7) ? 5 * (g.q + Number(g.extra >= 0)) : 0;
+    p += delivery(g);
     if (g.credit) {
-      g.debts.push({ person: g.person, amount: p, due: g.day + 1 });
+      g.debts.push({
+        person: g.person,
+        amount: p,
+        due:
+          g.day +
+          (g.day === 1 || Math.random() * 100 < promptPay(rank(g, 9))
+            ? 1
+            : Math.max(2, 5 - rank(g, 9))),
+      });
       g.credited += p;
     } else g.cash += p;
     d.sales += p;
@@ -316,10 +350,7 @@ export function finish(g: Game, p: number) {
     g.week++;
     g.xp++;
     if (!i) d.sugar += g.q;
-    g.rep = Math.min(
-      100,
-      g.rep + (g.left > 8 ? 2 : 1) + Number(g.up.includes(5)),
-    );
+    g.rep = Math.min(100, g.rep + (g.left > 8 ? 2 : 1) + effective(g, 5));
   } else {
     p = 0;
     d.angry++;
@@ -332,24 +363,40 @@ export function finish(g: Game, p: number) {
 }
 export function close(g: Game) {
   g.phase = "report";
-  g.d.rent = Math.min(65, g.cash);
+  g.d.rent = Math.min(rents[g.shop], g.cash);
   g.cash -= g.d.rent;
-  const upkeep = Math.min(25, g.cash);
+  const upkeep = Math.min(dailyCost(g), g.cash);
   g.d.expense += upkeep;
   g.cash -= upkeep;
-  if (!g.up.includes(2))
-    for (const i of [16, 17]) {
-      const n = Math.floor(g.stock[i] / 4);
-      if (n) {
-        const c = Math.round((g.value[i] * n) / g.stock[i]);
-        g.stock[i] -= n;
-        g.value[i] -= c;
-        g.d.expense += c;
-      }
+  if (
+    g.day > 1 &&
+    Math.random() < 0.12 &&
+    Math.random() * 100 >= protection(rank(g, 12))
+  ) {
+    const i = g.stock.findIndex((n) => n > 2);
+    if (i >= 0) {
+      g.d.expense += removeStock(g, i, 1);
+      g.loss = "فقدان وحدة من " + names[i];
     }
+  }
+  for (const i of [16, 17]) {
+    const n = Math.floor((g.stock[i] * (25 - cut(effective(g, 2)))) / 100);
+    if (n) {
+      const c = Math.round((g.value[i] * n) / g.stock[i]);
+      g.stock[i] -= n;
+      g.value[i] -= c;
+      g.d.expense += c;
+    }
+  }
 }
 export function next(g: Game) {
   g.day++;
+  g.helped = 0;
+  g.loss = "";
+  g.outage =
+    g.day >= 4 &&
+    Math.random() < 0.13 &&
+    Math.random() * 100 >= protection(rank(g, 15));
   g.collected = 0;
   g.credited = 0;
   g.credit = false;

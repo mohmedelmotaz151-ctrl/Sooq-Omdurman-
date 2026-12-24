@@ -1,0 +1,308 @@
+.develop {
+  line-height: 1.65;
+  font-size: 15px;
+}
+.storeTop,
+.upgradeCard {
+  padding: 14px;
+  border-radius: 20px;
+  margin: 0 0 16px;
+  box-shadow: 0 4px #8c4725;
+}
+.storeTop {
+  background: linear-gradient(145deg, #115e51, #073d3e);
+  border: 2px solid #673114;
+  color: #fff5d9;
+  position: relative;
+  overflow: hidden;
+  padding-top: 24px;
+}
+.storeTop:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: repeating-linear-gradient(
+    to right,
+    #f6c054 0 24px,
+    #fff5d9 24px 48px
+  );
+}
+.storeName,
+.storeStats,
+.buyUpgrade {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.storeName b {
+  flex: 1;
+  font-size: 17px;
+}
+.storeName span {
+  font-size: 13px;
+  background: #ffdf94;
+  color: #592715;
+  border-radius: 14px;
+  padding: 2px 9px;
+  font-weight: 800;
+}
+.storeStats {
+  margin: 10px 0;
+  padding: 9px 0;
+  background: #ffffff12;
+  border-radius: 14px;
+  gap: 0;
+  text-align: center;
+}
+.storeStats div {
+  flex: 1;
+  font-weight: 800;
+  color: #ffd675;
+}
+.storeStats div + div {
+  border-right: 1px solid #fff4;
+}
+.storeStats small {
+  color: #fff5d9;
+  font-size: 12px;
+}
+.nextStore {
+  border-top: 1px dashed #ffe09880;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.nextStore > b,
+.extension b {
+  color: #ffda7e;
+}
+.nextStore button {
+  width: 100%;
+  margin: 9px 0 6px;
+}
+.develop article.upgradeCard {
+  display: block;
+  padding: 13px;
+}
+.upgradeCard svg,
+.extension svg {
+  vertical-align: middle;
+}
+.upgradeCard .storeName svg {
+  color: #9e421a;
+}
+.develop progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 8px 0;
+  accent-color: #13836a;
+}
+.extension progress {
+  accent-color: #ffc954;
+}
+.benefit {
+  color: #006150;
+  font-weight: 750;
+}
+.buyUpgrade {
+  margin: 10px 0 3px;
+  color: #a0371d;
+}
+.buyUpgrade button {
+  flex-shrink: 0;
+  padding-inline: 10px;
+  background: linear-gradient(#008367, #006150);
+}
+.buyUpgrade button:disabled,
+.nextStore button:disabled {
+  background: #eadcc2;
+  color: #58321c;
+  opacity: 1;
+  filter: none;
+  box-shadow: none;
+}
+.tier1 {
+  --trim: #db4726;
+}
+.tier2 {
+  --trim: #0e8774;
+}
+.tier3 {
+  --trim: #256799;
+}
+.tier4 {
+  --trim: #963e62;
+}
+.tier5 {
+  --trim: #124e47;
+}
+.scene .awning {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--trim) 0 8.33%,
+    #ffe7ac 8.33% 16.66%
+  );
+  z-index: 1;
+}
+.scene:not(.tier1):before,
+.scene:not(.tier1):after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4%;
+  background: linear-gradient(
+    90deg,
+    #51261e,
+    var(--trim) 45%,
+    var(--trim) 80%,
+    #ffcb62
+  );
+  border-right: 2px solid #662913;
+}
+.scene:not(.tier1):after {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+.scene:not(.tier1) .sign {
+  color: white;
+  background: var(--trim);
+  border-color: #ffcf67;
+  box-shadow:
+    0 0 0 3px #552815,
+    0 6px 0 #672f17;
+}
+.scene.tier3 .sign,
+.scene.tier4 .sign,
+.scene.tier5 .sign {
+  min-width: 65%;
+  border-radius: 8px;
+}
+.scene.tier4 .sign,
+.scene.tier5 .sign {
+  border: 5px double #ffd67e;
+  border-radius: 32px 32px 10px 10px;
+}
+.scene.tier5 .awning {
+  background: repeating-linear-gradient(90deg, #113e39 0 7%, #e8ae40 7% 8%);
+  border-bottom-color: #edaa42;
+}
+.scene.tier5 .sign {
+  min-width: 75%;
+  background: linear-gradient(0deg, #133831, #157466);
+  font-size: 20px;
+}
+.scene .sign small {
+  font-size: 12px;
+}
+.passers > div {
+  position: absolute;
+  bottom: 0;
+  height: 61%;
+  width: 0;
+  opacity: 0.95;
+}
+.scene .passers .person {
+  animation: none;
+  height: 67%;
+  bottom: 7%;
+}
+.hero .passers {
+  display: none;
+}
+.counter .choices.rack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  max-height: min(22dvh, 174px);
+  padding: 3px 2px 6px;
+  scrollbar-width: thin;
+}
+.counter .rack:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.counter .rack:has(> :nth-child(5)) button {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.counter .rack:has(> :nth-child(5)) svg {
+  height: 38px;
+}
+.rack button small {
+  font-size: 11px;
+}
+@media (max-width: 355px) {
+  .storeName b {
+    font-size: 15px;
+  }
+  .storeTop,
+  .develop article.upgradeCard {
+    padding-inline: 10px;
+  }
+  .counter .note {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .storeStats small {
+    font-size: 11px;
+  }
+  .scene .sign {
+    font-size: 15px;
+  }
+  .scene.tier5 .sign {
+    font-size: 16px;
+  }
+}
+.aisles {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 6px;
+}
+.aisles button {
+  flex: 1;
+  padding: 2px;
+  font-size: 13px;
+  background: #672f17;
+  color: #fff4c4;
+  box-shadow: none;
+  border-radius: 12px;
+  min-height: 44px;
+}
+.aisles button[aria-pressed="true"] {
+  background: #ffce62;
+  color: #522419;
+}
+.scene .passers .person {
+  height: 56%;
+}
+.scene .sign {
+  max-width: 96%;
+}
+@media (max-height: 680px) {
+  .counter:has(.aisles) {
+    padding: 5px 8px 8px;
+  }
+  .counter:has(.aisles) .rack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 17dvh;
+  }
+  .counter:has(.aisles) .rack svg {
+    height: 32px;
+  }
+  .counter:has(.aisles) .rack button {
+    font-size: 12px;
+  }
+  .counter:has(.aisles) .wide {
+    min-height: 44px;
+    margin: 4px 0;
+  }
+  .counter:has(.aisles) h3 {
+    margin: 2px auto;
+  }
+  .scene .sign small {
+    font-size: 10px;
+  }
+}

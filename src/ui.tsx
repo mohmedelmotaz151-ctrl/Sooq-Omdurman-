@@ -1,3 +1,19 @@
+import { ShopPanel, ShopGoals, Rack } from "./ShopPanel";
+import {
+  rank,
+  shops,
+  workTime,
+  assisted,
+  delivery,
+  specialty,
+  wholesale,
+  batch,
+  shipping,
+  effective,
+} from "./shop";
+import { patience } from "./game";
+
+import { suggested } from "./game";
 import { Projects, ProjectGoals } from "./ProjectPanel";
 import {
   plans,
@@ -13,6 +29,7 @@ import { useEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/alexandria";
 import "./style.css";
+import "./store.css";
 import {
   Play,
   BookOpen,
@@ -32,15 +49,6 @@ import {
   Star,
   PackageCheck,
   ArrowRight,
-  Check,
-  Snowflake,
-  Lightbulb,
-  Fan,
-  Truck,
-  UserRound,
-  Signpost,
-  Warehouse,
-  ShelvingUnit,
   HandCoins,
   Gift,
 } from "lucide-react";
@@ -52,9 +60,6 @@ import {
   base,
   cap,
   count,
-  upgrades,
-  effects,
-  costs,
   slots,
   profit,
   buy,
@@ -93,7 +98,7 @@ function read(k: string) {
 }
 const data = read(key);
 let g: Game = migrate(data);
-saved = [1, 2].includes(data?.version);
+saved = [1, 2, 3].includes(data?.version);
 const opt: boolean[] = read(prefs) || [true, true, true, false];
 function save() {
   try {
@@ -108,16 +113,6 @@ function sound(i: number) {
 }
 const tabs = ["الدكان", "الجملة", "المخزن", "الترقيات", "المهام", "المشاريع"],
   icons = [Store, ShoppingBasket, Boxes, Hammer, Trophy, Factory];
-const tools = [
-  ShelvingUnit,
-  Warehouse,
-  Snowflake,
-  Signpost,
-  Fan,
-  Lightbulb,
-  UserRound,
-  Truck,
-];
 const areas = [
   "",
   "دكان الحارة",
@@ -170,11 +165,8 @@ export function start({
     const minutes =
       480 +
       Math.floor(
-        600 *
-          Math.max(
-            g.visitors / g.limit || 0,
-            1 - g.time / (g.day === 1 ? 100 : 135),
-          ),
+        (600 + 15 * Math.max(0, effective(g, 5) - 2)) *
+          Math.max(g.visitors / g.limit || 0, 1 - g.time / workTime(g)),
       );
     const today = new Date().toDateString();
     const [summary, showSummary] = useState(""),
@@ -186,10 +178,20 @@ export function start({
     }, [toast]);
     function pulse(away = false) {
       if (!saved) return;
-      const { added, stopped, elapsed } = tick(g);
+      const upgrades = g.production.sites.map((s) => s.job?.upgrade);
+      const { expanded, added, stopped, elapsed, completed } = tick(g);
       const lines = added.flatMap((n, j) => (n ? [names[j] + " × " + n] : []));
       const messages = stopped.map((k) => plans[k].name + " • " + reason(g, k));
-      if (away && elapsed > 0 && lines.length) showSummary(lines.join("، "));
+      for (const k of completed)
+        messages.unshift(
+          "اكتمل " +
+            (upgrades[k] ? "ترقية " : "إنشاء ") +
+            plans[k].name +
+            (reason(g, k) ? " • " + reason(g, k) : " وبدأ العمل"),
+        );
+      if (expanded) messages.unshift("اكتملت التوسعة • " + shops[g.shop]);
+      if (away && elapsed > 0 && lines.length)
+        showSummary([...lines, ...messages].join("، "));
       else if (messages.length || lines.length)
         notify(
           messages[0] ||
@@ -230,11 +232,15 @@ export function start({
       if (
         !saved ||
         document.hidden ||
-        !g.production.sites.some((s) => s.units.length)
+        (!g.expanding &&
+          !g.production.sites.some((s) => s.units.length || s.job))
       )
         return;
-      let delay = minute;
+      let delay = g.expanding
+        ? Math.min(minute, g.expanding.end - g.production.clock)
+        : minute;
       g.production.sites.forEach((s, k) => {
+        if (s.job) delay = Math.min(delay, s.job.end - g.production.clock);
         if (s.units.length && !reason(g, k))
           delay = Math.min(delay, duration(plans[k], s) - Math.max(...s.units));
       });
@@ -300,14 +306,10 @@ export function start({
           g.left--;
           g.time--;
           if (g.left <= 0 || g.time <= 0) result(finish(g, 0));
-          else if (
-            !g.credit &&
-            g.left === 4 &&
-            g.up.includes(6) &&
-            g.stock[g.id]
-          )
+          else if (assisted(g)) {
+            g.helped++;
             result(finish(g, offer(g)));
-          else refresh();
+          } else refresh();
         },
         warning ? 1450 : exit ? 850 : 1000,
       );
@@ -349,7 +351,18 @@ export function start({
         })}
       </nav>
     );
-    const street = <Buildings level={lvl(g)} />;
+    const street = (
+      <>
+        <Buildings level={g.shop} />
+        <div className="passers">
+          {Array.from({ length: g.shop - 1 }, (_, k) => (
+            <div key={k} style={{ left: [15, 85, 28, 72][k] + "%" }}>
+              <Character n={k + 1} profile={k + 1} />
+            </div>
+          ))}
+        </div>
+      </>
+    );
     const status = (
       <header>
         <div>
@@ -366,7 +379,9 @@ export function start({
           <span>
             <Clock />
             {report
-              ? "18:00"
+              ? ["18:00", "18:15", "18:30", "18:45"][
+                  Math.max(0, effective(g, 5) - 2)
+                ]
               : prep
                 ? "07:00"
                 : Math.floor(minutes / 60) +
@@ -399,7 +414,7 @@ export function start({
             : !g.shelf.length
               ? "٢ • من المخزن، ضع البضاعة على الرفوف"
               : "٣ • افتح الدكان واضغط على طلب الزبون"
-          : events[g.event]}
+          : events[g.event] + (g.outage ? " • انقطاع كهرباء اليوم" : "")}
       </div>
     );
     const rescueBtn = g.cash < 350 && !g.rescue && prep && (
@@ -418,17 +433,17 @@ export function start({
     const list = (
       page === 1 || page === 2
         ? [
-            ...(page === 2 ? products(g) : []),
+            ...(page === 2 ? products(g) : specialty(g)),
             ...Array.from({ length: count(g) }, (_, i) => i),
           ]
         : []
     ).map((j) => {
       const name = names[j];
       const a = g.stock[j],
-        p = g.prices[j],
+        p = wholesale(g, j),
         ratio = p / base[j],
         on = g.shelf.includes(j);
-      const n = Math.min(qty, cap(g) - a, Math.floor(g.cash / p));
+      const n = Math.min(qty, batch(g), cap(g) - a, Math.floor(g.cash / p));
       return (
         <article key={j}>
           <Goods i={j} />
@@ -449,7 +464,7 @@ export function start({
             ) : (
               <>
                 <small>
-                  {a} من {cap(g)} • مقترح {Math.round(base[j] * 1.55)}
+                  {a} من {cap(g)} • مقترح {suggested(j)}
                 </small>
                 <div className="price">
                   {[-5, 5].map((v, k) => (
@@ -528,6 +543,7 @@ export function start({
             refresh();
           }}
         />
+        <ShopGoals g={g} change={refresh} />
         <div className="note">
           دفتر الديون • {g.debts.reduce((v, x) => v + x.amount, 0)} ج{ledger}
         </div>
@@ -585,7 +601,9 @@ export function start({
         onClickCapture={() => {
           if (
             saved &&
-            (page === 5 || g.production.sites.some((s) => s.units.length))
+            (page === 5 ||
+              g.expanding ||
+              g.production.sites.some((s) => s.units.length || s.job))
           ) {
             pulse();
             save();
@@ -713,7 +731,7 @@ export function start({
             {status}
             {page === 0 && due ? (
               <div className="live">
-                <div className="scene">
+                <div className={"scene tier" + g.shop}>
                   {street}
                   <div className="awning" />
                   <div className="bubble">جيت أسدّد {due.amount} جنيه</div>
@@ -735,7 +753,7 @@ export function start({
               </div>
             ) : page === 0 && (warning || official || scale) ? (
               <div className="live">
-                <div className="scene">
+                <div className={"scene tier" + g.shop}>
                   {street}
                   <div className="awning" />
                   <div className="sign">
@@ -808,7 +826,7 @@ export function start({
               </div>
             ) : page === 0 && live ? (
               <div className="live">
-                <div className="scene">
+                <div className={"scene tier" + g.shop}>
                   {street}
                   <div className="awning" />
                   <div className="bubble">
@@ -877,29 +895,26 @@ export function start({
                   <label>
                     <span>
                       {customerName(g.person)}
+                      {g.bulk ? " • جملة" : ""}
+                      {g.deliveryOrder ? " • توصيل" : ""}
                       {rushed(g) ? " • مستعجل" : firm(g) ? " • سعر نهائي" : ""}
                     </span>{" "}
                     <progress
                       aria-label="صبر الزبون"
-                      max={g.up.includes(4) ? 21 : 16}
+                      max={patience(g)}
                       value={g.left}
                     />{" "}
                     {g.left} ث
                   </label>
                   {g.credit ? (
                     <>
-                      <h3>ممكن بالآجل؟ أسدّد بكرة</h3>
+                      <h3>ممكن أسدّد بالآجل؟</h3>
                       <div className="choices credit">
                         <button
                           disabled={exit}
                           onClick={() => result(finish(g, total(g)))}
                         >
-                          سجّل{" "}
-                          {total(g) +
-                            (g.up.includes(7)
-                              ? 5 * (g.q + Number(g.extra >= 0))
-                              : 0)}{" "}
-                          ج
+                          سجّل {total(g) + delivery(g)} ج
                         </button>
                         <button
                           disabled={exit}
@@ -950,7 +965,7 @@ export function start({
                           <small>
                             غير متوفر في المخزن • اقترح بديلاً أو اعتذر
                           </small>
-                          <div className="choices">
+                          <div className="choices rack">
                             {g.shelf
                               .filter((j) => g.stock[j] > 0)
                               .map((j) => (
@@ -997,7 +1012,7 @@ export function start({
                               : "باقي " + names[g.packed === i ? g.extra : i]
                             : "اختر بضاعة الزبون"}
                       </h3>
-                      <div className="choices">
+                      <Rack g={g} key={g.visitors} live>
                         {g.shelf.map((j) => (
                           <button
                             className="item"
@@ -1019,7 +1034,7 @@ export function start({
                             <small>متبقي {g.stock[j]}</small>
                           </button>
                         ))}
-                      </div>
+                      </Rack>
                     </>
                   )}
                 </div>
@@ -1030,6 +1045,8 @@ export function start({
                   <Store size={44} />
                   <h2>حصيلة اليوم {g.day}</h2>
                   {ledger}
+                  {g.loss && <p>{g.loss}</p>}
+                  {g.helped > 0 && <p>خدم المساعد {g.helped} زبائن</p>}
                   {g.notice && <p className="note">{g.notice}</p>}
                   {[
                     "المبيعات",
@@ -1075,7 +1092,10 @@ export function start({
                             !reportData.double
                           ) {
                             setAdMsg("");
-                            claim(reportProfit, () => (reportData.double = true));
+                            claim(
+                              reportProfit,
+                              () => (reportData.double = true),
+                            );
                           } else if (result.earned) {
                             setAdMsg(
                               "اكتمل الإعلان بعد تغيّر التقرير، فلم تُضاعف أرباح يوم آخر.",
@@ -1115,18 +1135,25 @@ export function start({
               </div>
             ) : page === 0 ? (
               <>
-                <div className="scene">
+                <div className={"scene tier" + g.shop}>
                   {street}
                   <div className="awning" />
                   <div className="sign">
-                    {areas[lvl(g)]} {g.up.includes(3) && "★"}
+                    {shops[g.shop]} {"★".repeat(rank(g, 3))}
+                    <small>
+                      {g.expanding
+                        ? "التوسعة جارية"
+                        : g.shop >= 3
+                          ? g.shop - 1 + " أقسام • " + slots(g) + " رفوف"
+                          : "المستوى " + g.shop}
+                    </small>
                   </div>
                   <Character />
                 </div>
                 <div className="counter">
                   {guide}
                   {rescueBtn}
-                  <div className="choices">
+                  <Rack g={g}>
                     {Array.from(
                       { length: slots(g) },
                       (_, k) => g.shelf[k] ?? -1,
@@ -1145,7 +1172,7 @@ export function start({
                         )}
                       </button>
                     ))}
-                  </div>
+                  </Rack>
                   <button
                     className="wide"
                     disabled={!g.shelf.some((j) => g.stock[j])}
@@ -1173,41 +1200,29 @@ export function start({
                   tasks
                 ) : page === 3 ? (
                   <>
-                    <h2>تطوير الدكان</h2>
-                    {upgrades.map((s, j) => {
-                      const Icon = tools[j];
-                      return (
-                        <article key={j}>
-                          <Icon />
-                          <section>
-                            {s}
-                            <small>{effects[j]}</small>
-                          </section>
-                          <button
-                            disabled={g.up.includes(j) || g.cash < costs[j]}
-                            onClick={() => {
-                              g.cash -= costs[j];
-                              g.up.push(j);
-                              sound(3);
-                              refresh();
-                            }}
-                          >
-                            {g.up.includes(j) ? <Check /> : costs[j] + " ج"}
-                          </button>
-                        </article>
-                      );
-                    })}
+                    <ShopPanel
+                      g={g}
+                      change={() => {
+                        sound(3);
+                        refresh();
+                      }}
+                    />
                   </>
                 ) : (
                   <>
                     <h2>{page === 1 ? "سوق الجملة" : "المخزن وأسعار البيع"}</h2>
                     {guide}
                     {rescueBtn}
+                    {page === 1 && (
+                      <small>
+                        السعر يشمل النقل {shipping(g)}٪ وخصم العلاقات إن وجد
+                      </small>
+                    )}
                     <div className="toolbar">
                       {page === 1 ? (
                         <>
                           الكمية{" "}
-                          {[1, 5, 10].map((n) => (
+                          {[1, 5, batch(g)].map((n) => (
                             <button
                               key={n}
                               className={qty === n ? "" : "gold"}

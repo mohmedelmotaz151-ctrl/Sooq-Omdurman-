@@ -209,3 +209,28 @@ nav button {
     top: -8px;
   }
 }
+.estimate,
+.building {
+  background: #fff3db;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.building {
+  background: #e1f4e8;
+  color: #125542;
+}
+.building button {
+  width: 100%;
+  font-size: 14px;
+  white-space: normal;
+}
+.building b {
+  font-size: 18px;
+}
+.projects .building .meter strong {
+  color: #125542;
+}

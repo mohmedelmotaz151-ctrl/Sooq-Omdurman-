@@ -10,6 +10,17 @@ try {
   await live.goto("http://localhost:4173");
   await live.getByRole("button", { name: "العب", exact: true }).click();
   await live.getByRole("button", { name: "المشاريع", exact: true }).click();
+  assert(await live.locator('[data-plan="0"] button').first().isDisabled());
+  await live.locator('[data-plan="0"]').getByText(/ينقصك/).waitFor();
+  await live.addInitScript(() => {
+    const key = "orkeit.souq.v1",
+      g = JSON.parse(localStorage.getItem(key));
+    g.cash = 50000;
+    localStorage.setItem(key, JSON.stringify(g));
+  });
+  await live.reload();
+  await live.getByText(/أكمل/).click();
+  await live.getByRole("button", { name: "المشاريع", exact: true }).click();
   await live.locator('[data-plan="0"] .siteActions button').first().click();
   const saved = () =>
     live.evaluate(() => JSON.parse(localStorage.getItem("orkeit.souq.v1")));
@@ -69,12 +80,12 @@ try {
     delete old.production;
     old.xp = 22;
     old.day = 6;
-    old.cash = 18000;
+    old.cash = 500000;
     for (const key of ["stock", "prices", "value", "sell"])
       old[key].length = 18;
     await save(old);
     await p.getByText(/أكمل/).click();
-    assert.equal((await get()).version, 2);
+    assert.equal((await get()).version, 3);
     await click("المشاريع");
     const build = (k) =>
       p
@@ -88,9 +99,16 @@ try {
     await click("مشاريع صناعية");
     await build(16);
     await build(17);
+    await shot("construction");
     const state = await get();
     assert.equal(state.production.sites[0].units.length, 2);
-    state.production.clock -= 13 * 60000 + 20000;
+    const delta = 35 * 60000 + 20000;
+    state.production.clock -= delta;
+    for (const s of state.production.sites)
+      if (s.job) {
+        s.job.start -= delta;
+        s.job.end -= delta;
+      }
     await save(state);
     await p.waitForSelector(".summary");
     await shot("away");
@@ -103,9 +121,9 @@ try {
     await click("المخزن");
     await shot("warehouse");
     const g = await get();
-    assert.equal(g.stock[0], 4);
+    assert.equal(g.stock[0], 14);
     assert.equal(g.stock[18], 1);
-    assert.equal(g.stock[6], 1);
+    assert.equal(g.stock[6], 6);
     await p.locator("article").first().locator(":scope > button").click();
     await click("الدكان");
     await click("افتح الدكان");

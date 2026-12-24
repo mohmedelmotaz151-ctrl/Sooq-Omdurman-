@@ -1,3 +1,5 @@
+import { rewarded, rewardedAvailable } from "./ads";
+import { owned as count, buildTime, accelerate } from "./projects";
 import { useState, useEffect } from "react";
 import {
   Factory,
@@ -113,13 +115,15 @@ export function ProjectGoals({ g, change }: Props) {
   );
 }
 export function Projects({ g, change }: Props) {
+  const [busy, setBusy] = useState(false),
+    [msg, setMsg] = useState("");
   const [plant, set] = useState(false);
   const [now, time] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => time(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const owned = g.production.sites.reduce((a, s) => a + s.units.length, 0);
+  const owned = g.production.sites.reduce((a, s) => a + count(s), 0);
   return (
     <div className="projects">
       <div className="projectTitle">
@@ -153,6 +157,8 @@ export function Projects({ g, change }: Props) {
         )
         .map(({ p, k }) => {
           const s = g.production.sites[k],
+            job = s.job,
+            total = count(s),
             n = s.units.length,
             period = duration(p, s),
             locked = lvl(g) < p.level,
@@ -181,7 +187,7 @@ export function Projects({ g, change }: Props) {
                 <div>
                   <h3>{p.name}</h3>
                   <small>
-                    المملوك {n}　•　المستوى {s.rank}
+                    المملوك {total}　•　المستوى {s.rank}
                   </small>
                   <b>
                     {names[p.out]} × {p.qty * (n || 1)}{" "}
@@ -220,23 +226,105 @@ export function Projects({ g, change }: Props) {
                   </b>
                 </div>
               )}
-              <div className="meter">
-                <span className={stop ? "red" : n ? "green" : ""}>
-                  {locked ? "مقفل" : stop || (!n ? "لم يُبنَ بعد" : "يعمل")}
-                </span>
-                {n > 0 ? (
-                  <span>
-                    <Timer size={15} />
-                    <b dir="ltr">{clock(period - elapsed)}</b> • التالي ×{" "}
-                    {expected}
-                  </span>
-                ) : (
-                  <span>
-                    المخزون {g.stock[p.out]} من {cap(g)}
-                  </span>
+              {(!job || (n > 0 && !job.upgrade)) && (
+                <>
+                  <div className="meter">
+                    <span className={stop ? "red" : n ? "green" : ""}>
+                      {locked ? "مقفل" : stop || (!n ? "لم يُبنَ بعد" : "يعمل")}
+                    </span>
+                    {n > 0 ? (
+                      <span>
+                        <Timer size={15} />
+                        <b dir="ltr">{clock(period - elapsed)}</b> • التالي ×{" "}
+                        {expected}
+                      </span>
+                    ) : (
+                      <span>
+                        المخزون {g.stock[p.out]} من {cap(g)}
+                      </span>
+                    )}
+                  </div>
+                  <progress aria-label={p.name} value={elapsed} max={period} />
+                </>
+              )}
+              {job && (
+                <div className="building">
+                  <div className="meter">
+                    <strong>
+                      {job.upgrade ? "ترقية" : "مصنع"} قيد الإنشاء
+                    </strong>
+                    <b dir="ltr">{clock(job.end - Math.max(job.start, now))}</b>
+                  </div>
+                  <progress
+                    aria-label="تقدم الإنشاء"
+                    max={job.end - job.start}
+                    value={Math.max(0, now - job.start)}
+                  />
+                  {job.boosted ? (
+                    <small>تم تسريع الإنشاء</small>
+                  ) : (
+                    rewardedAvailable && (
+                      <button
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          setMsg("");
+                          try {
+                            const res = await rewarded();
+                            if (accelerate(g, k, job, res.earned)) change();
+                            else if (!res.earned)
+                              setMsg(
+                                k + "|" + (res.message || "لم يكتمل الإعلان"),
+                              );
+                          } catch {
+                            setMsg(k + "|تعذر عرض الإعلان");
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        إعلان اختياري • اختصر نصف الوقت المتبقي
+                      </button>
+                    )
+                  )}
+                  {msg.startsWith(k + "|") && (
+                    <small role="status">{msg.split("|")[1]}</small>
+                  )}
+                </div>
+              )}
+              <div className="estimate">
+                {total < 40 && (
+                  <div>
+                    {job && !job.upgrade ? "بعد الاكتمال" : "الشراء"}{" "}
+                    {format(cost)} ج{" "}
+                    {total < 39 && (
+                      <> • التالي {format(price(g, k, false, 1))} ج</>
+                    )}
+                  </div>
+                )}
+                {plant && (
+                  <div>
+                    {total < 40 && (
+                      <>
+                        {job && !job.upgrade ? "بناء وحدة أخرى" : "مدة البناء"}{" "}
+                        <b dir="ltr">{clock(buildTime(g, k))}</b> د
+                      </>
+                    )}{" "}
+                    {n > 0 && s.rank < 3 && (
+                      <>
+                        {" "}
+                        • الترقية{" "}
+                        <b dir="ltr">{clock(buildTime(g, k, true))}</b> د
+                      </>
+                    )}
+                  </div>
+                )}
+                {total < 40 && cost > g.cash && (
+                  <strong className="red">
+                    ينقصك {format(cost - g.cash)} ج
+                  </strong>
                 )}
               </div>
-              <progress aria-label={p.name} value={elapsed} max={period} />
               {locked ? (
                 <div className="unlock">
                   <LockKeyhole size={17} />
@@ -245,18 +333,18 @@ export function Projects({ g, change }: Props) {
               ) : (
                 <div className="siteActions">
                   <button
-                    disabled={cost > g.cash || n >= 40}
+                    disabled={!!job || cost > g.cash || total >= 40}
                     onClick={() => {
-                      if (invest(g, k, false, g.production.clock)) change();
+                      if (invest(g, k, false, Date.now())) change();
                     }}
                   >
-                    {n >= 40
+                    {total >= 40
                       ? "اكتمل العدد"
                       : (plant ? "بناء" : "شراء") + " • " + format(cost) + " ج"}
                   </button>
                   <button
                     className="gold"
-                    disabled={!n || s.rank === 3 || up > g.cash}
+                    disabled={!!job || !n || s.rank === 3 || up > g.cash}
                     title="تقليل الدورة دقيقة واحدة"
                     onClick={() => {
                       if (invest(g, k, true)) change();

@@ -99,7 +99,7 @@ export async function rewarded(): Promise<RewardResult> {
       );
       return earned
         ? { earned: true }
-        : { earned: false, message: "لم تكتمل محاكاة الإعلان، فلم تُضاعف الأرباح." };
+        : { earned: false, message: "لم تكتمل محاكاة الإعلان، فلم تُمنح المكافأة." };
     }
     return {
       earned: false,
@@ -166,7 +166,7 @@ export async function rewarded(): Promise<RewardResult> {
         ? { earned: true }
         : {
             earned: false,
-            message: "أُغلق الإعلان قبل استحقاق المكافأة، فلم تُضاعف الأرباح.",
+            message: "أُغلق الإعلان قبل استحقاق المكافأة، فلم تُمنح المكافأة.",
           };
     } finally {
       window.clearTimeout(timeout);
@@ -174,7 +174,7 @@ export async function rewarded(): Promise<RewardResult> {
   } catch {
     return {
       earned: false,
-      message: "تعذر تحميل إعلان المكافأة الآن، فلم تُضاعف الأرباح.",
+      message: "تعذر تحميل إعلان المكافأة الآن، فلم تُمنح المكافأة.",
     };
   } finally {
     await Promise.allSettled(handles.map((handle) => handle.remove()));
