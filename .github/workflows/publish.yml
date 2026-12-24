@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: echo 'bcafd8bd36b936e39d0f42ce8ebfa6dd758aae4007b97e11ae935c3360ad2e9b  Souq-Omdurman-1.4-debug.apk' | sha256sum -c -
-      - run: gh release upload v1.4.0-beta.1 Souq-Omdurman-1.4-debug.apk --repo "$GITHUB_REPOSITORY"
+      - run: echo '7f07007bf3b8d062fb7d12ab515bc7a3149e7c43140b3cd51fb2f1a6657cb8b8  Souq-Omdurman-1.6-debug.apk' | sha256sum -c -
+      - run: gh release upload v1.6.0-beta.1 Souq-Omdurman-1.6-debug.apk --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
