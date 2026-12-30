@@ -1,0 +1,7 @@
+.souq3d{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 42% 65%,#ffe8ae,transparent 58%),linear-gradient(#8ed8de,#ffedc5 54%,#edbb75);padding:4px 0}
+.souq3d strong{background:#064d46;color:#ffedc7;padding:2px 15px;border-radius:20px;border:1px solid #efa339;font-size:13px}
+.souq3d canvas{display:block;width:100%;min-height:0;flex:1;cursor:grab;touch-action:none}
+.souq3d div{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.souq3d button{background:#0b6256;color:white;font-size:11px;padding:4px 10px;min-height:32px;border-radius:10px;border:1px solid #facc7d}
+.souq3d small{font-size:10px}
+.scene:has(.souq3d)::before,.scene:has(.souq3d)::after{display:none}

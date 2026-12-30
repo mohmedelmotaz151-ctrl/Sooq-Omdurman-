@@ -1,3 +1,4 @@
+import { Souq3D } from "./Souq3D";
 import { ShopPanel, ShopGoals, Rack } from "./ShopPanel";
 import {
   rank,
@@ -1264,6 +1265,7 @@ export function start({
             ) : page === 0 ? (
               <>
                 <div className={"scene tier" + g.shop}>
+                  <Souq3D level={g.shop} stars={rank(g,3)} stock={g.shelf.map(i=>g.stock[i])}>
                   {street}
                   <div className="awning" />
                   <div className="sign">
@@ -1277,6 +1279,7 @@ export function start({
                     </small>
                   </div>
                   <Character />
+                  </Souq3D>
                 </div>
                 <div className="counter">
                   {guide}
